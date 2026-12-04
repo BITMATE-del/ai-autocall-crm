@@ -1,1 +1,9 @@
-import type { Metadata } from "next";import "./globals.css";export const metadata:Metadata={title:"HFM KOREA | 국내주식 · CFD 트레이딩",description:"HFM KOREA 국내주식 및 CFD 거래 서비스"};export default function RootLayout({children}:{children:React.ReactNode}){return <html lang="ko"><body>{children}</body></html>}
+import type { Metadata } from "next";
+import "./globals.css";
+export const metadata: Metadata = {
+  title: "META5FT | CFD 모의투자",
+  description: "META5FT 가상자금 기반 CFD 모의투자 서비스",
+};
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return <html lang="ko"><body>{children}</body></html>;
+}
