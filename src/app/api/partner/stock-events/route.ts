@@ -13,15 +13,17 @@ export async function GET(req:Request){
  const actor=await actorFor(u.id!);if(!actor?.org)return error("FORBIDDEN",403);
  const [members,grants]=await Promise.all([
  database().query("SELECT id,username,email FROM km_users WHERE EXISTS(SELECT 1 FROM km_member_attributions ma WHERE ma.user_id=km_users.id AND (ma.organization_id=$2 OR ($3='SUB_HQ' AND ma.sub_hq_id=$2))) AND ($1='' OR username ILIKE '%'||$1||'%' OR email ILIKE '%'||$1||'%' OR id::text ILIKE '%'||$1||'%') ORDER BY username LIMIT 70",[q,actor.org,actor.role]),
- database().query("SELECT g.id,g.event_key,g.event_name,g.symbol,g.granted_qty,g.available_qty,g.asset_type,g.notify_member,g.unit_cost_krw,g.granted_at,g.user_id,u.username FROM km_stock_event_grants g JOIN km_users u ON u.id=g.user_id WHERE EXISTS(SELECT 1 FROM km_member_attributions ma WHERE ma.user_id=g.user_id AND (ma.organization_id=$1 OR ($2='SUB_HQ' AND ma.sub_hq_id=$1))) ORDER BY g.granted_at DESC LIMIT 100",[actor.org,actor.role])]);
+ database().query("SELECT g.id,g.event_key,g.event_name,g.symbol,g.granted_qty,g.available_qty,g.asset_type,g.notify_member,g.unit_cost_krw,g.lockup_days,g.granted_at,g.user_id,u.username FROM km_stock_event_grants g JOIN km_users u ON u.id=g.user_id WHERE EXISTS(SELECT 1 FROM km_member_attributions ma WHERE ma.user_id=g.user_id AND (ma.organization_id=$1 OR ($2='SUB_HQ' AND ma.sub_hq_id=$1))) ORDER BY g.granted_at DESC LIMIT 100",[actor.org,actor.role])]);
  return NextResponse.json({members:members.rows,grants:grants.rows},{headers:{"Cache-Control":"no-store"}})
  }catch(e){console.error("STOCK_EVENT_LIST_FAILED",e);return error("EVENT_LIST_UNAVAILABLE",503)}
 }
 export async function POST(req:Request){
  const admin=await superAdmin().catch(()=>null);if(!admin)return error("PERMISSION_DENIED",403);
  if(!originOK(req))return error("INVALID_ORIGIN",403);
- const body=await req.json().catch(()=>null),symbol=String(body?.symbol||""),eventKey=String(body?.eventKey||"").trim(),eventName=String(body?.eventName||"").trim(),qtyText=String(body?.qty||""),unitCostText=String(body?.unitCostKrw||""),notifyMember=body?.notifyMember!==false,notificationTitle=String(body?.notificationTitle||"").trim(),notificationBody=String(body?.notificationBody||"").trim(),users=body?.userIds;
+ const body=await req.json().catch(()=>null),symbol=String(body?.symbol||""),eventKey=String(body?.eventKey||"").trim(),eventName=String(body?.eventName||"").trim(),qtyText=String(body?.qty||""),unitCostText=String(body?.unitCostKrw||""),notifyMember=body?.notifyMember!==false,notificationTitle=String(body?.notificationTitle||"").trim(),notificationBody=String(body?.notificationBody||"").trim(),users=body?.userIds,lockupDaysText=String(body?.lockupDays??21);
  if(!/^\d{6}$/.test(symbol)||!/^.{3,100}$/.test(eventKey)||eventName.length<2||eventName.length>120||!/^[1-9]\d{0,5}$/.test(qtyText)||!/^(0|[1-9]\d{0,9})$/.test(unitCostText)||!Array.isArray(users)||users.length<1||users.length>100||users.some((id:unknown)=>typeof id!=="string"||!/^[0-9a-f-]{36}$/i.test(id))||new Set(users).size!==users.length)return error("INVALID_EVENT_REQUEST",400);
+ if(!/^(0|[1-9]\\d{0,3})$/.test(lockupDaysText)||Number(lockupDaysText)>3650)return error("INVALID_LOCKUP_DAYS",400);
+ const lockupDays=Number(lockupDaysText);
  const actor=await actorFor(admin.id!);if(!actor)return error("FORBIDDEN",403);for(const id of users){if(!(await memberInScope(actor,id)))return error("OUT_OF_SCOPE",403)}
  if(notificationTitle.length>80||notificationBody.length>600||(notifyMember&&((notificationTitle.length>0&&notificationTitle.length<2)||(notificationBody.length>0&&notificationBody.length<2))))return error("INVALID_NOTIFICATION_TEXT",400);
  const qty=Number(qtyText),unitCost=Number(unitCostText),totalCost=qty*unitCost;if(!Number.isSafeInteger(totalCost)||totalCost>100000000000)return error("INVALID_EVENT_COST",400);const results:{userId:string;status:string;grantId?:string}[]=[];
@@ -31,7 +33,7 @@ export async function POST(req:Request){
  const prior=await c.query("SELECT id FROM km_stock_event_grants WHERE event_key=$1 AND user_id=$2 AND symbol=$3",[eventKey,userId,symbol]);
  if(prior.rowCount){await c.query("ROLLBACK");results.push({userId,status:"ALREADY_GRANTED"});continue}
  const grantId=randomUUID();
- await c.query("INSERT INTO km_stock_event_grants(id,event_key,event_name,user_id,symbol,granted_qty,available_qty,granted_by,notify_member,unit_cost_krw,notification_title,notification_body) VALUES($1,$2,$3,$4,$5,$6,$6,$7,$8,$9,$10,$11)",[grantId,eventKey,eventName,userId,symbol,qty,admin.id,notifyMember,unitCost,notifyMember?notificationTitle||null:null,notifyMember?notificationBody||null:null]);
+ await c.query("INSERT INTO km_stock_event_grants(id,event_key,event_name,user_id,symbol,granted_qty,available_qty,granted_by,notify_member,unit_cost_krw,notification_title,notification_body,lockup_days) VALUES($1,$2,$3,$4,$5,$6,$6,$7,$8,$9,$10,$11,$12)",[grantId,eventKey,eventName,userId,symbol,qty,admin.id,notifyMember,unitCost,notifyMember?notificationTitle||null:null,notifyMember?notificationBody||null:null,lockupDays]);
  await c.query("INSERT INTO km_stock_positions(user_id,symbol,qty,cost_krw) VALUES($1,$2,$3,$4) ON CONFLICT(user_id,symbol) DO UPDATE SET qty=km_stock_positions.qty+EXCLUDED.qty,cost_krw=km_stock_positions.cost_krw+EXCLUDED.cost_krw",[userId,symbol,qty,totalCost]);
  await c.query("INSERT INTO km_stock_event_movements(id,grant_id,user_id,symbol,kind,qty_delta,actor_id) VALUES($1,$2,$3,$4,'GRANT',$5,$6)",[randomUUID(),grantId,userId,symbol,qty,admin.id]);
  await c.query("COMMIT");results.push({userId,status:"GRANTED",grantId});
