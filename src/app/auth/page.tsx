@@ -16,13 +16,13 @@ if(mode==="register"){
  if(form.password.length<10||form.password.length>128){setError("비밀번호는 10~128자로 입력해 주세요.");return}
  if(form.password!==form.confirm){setError("비밀번호가 일치하지 않습니다.");return}
  if(form.name.trim().length<2||form.name.trim().length>50||/[<>]/.test(form.name)){setError("이름을 2~50자로 입력해 주세요.");return}
- if(!/^\\d{8}$/.test(form.birth)){setError("생년월일은 19901001처럼 숫자 8자리로 입력해 주세요.");return}
+ if(!/^\d{8}$/.test(form.birth)){setError("생년월일은 19901001처럼 숫자 8자리로 입력해 주세요.");return}
  const y=Number(form.birth.slice(0,4)),m=Number(form.birth.slice(4,6)),d=Number(form.birth.slice(6));const birthDate=new Date(Date.UTC(y,m-1,d));
  if(y<1900||birthDate.getUTCFullYear()!==y||birthDate.getUTCMonth()!==m-1||birthDate.getUTCDate()!==d||birthDate.getTime()>Date.now()){setError("올바른 생년월일을 입력해 주세요.");return}
- const phone=form.phone.replace(/[-\\s]/g,"");if(!/^01\\d{8,9}$/.test(phone)){setError("전화번호를 01012345678 형식으로 입력해 주세요.");return}
+ const phone=form.phone.replace(/[-\s]/g,"");if(!/^01\d{8,9}$/.test(phone)){setError("전화번호를 01012345678 형식으로 입력해 주세요.");return}
  if(form.referrer.trim().length>40){setError("추천코드는 40자 이내로 입력해 주세요.");return}
  if(!form.bank){setError("은행을 선택해 주세요.");return}
- if(!/^\\d{8,20}$/.test(form.account.replace(/[\\s-]/g,""))){setError("계좌번호를 숫자 8~20자리로 입력해 주세요.");return}
+ if(!/^\d{8,20}$/.test(form.account.replace(/[\s-]/g,""))){setError("계좌번호를 숫자 8~20자리로 입력해 주세요.");return}
  if(form.holder.trim()!==form.name.trim()){setError("예금주와 신청자 실명이 일치해야 합니다.");return}
  if(!consent){setError("개인정보 수집·이용에 동의해 주세요.");return}
 }
