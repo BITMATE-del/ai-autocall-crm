@@ -2,6 +2,7 @@ import {database} from "@/lib/auth";
 let ready:Promise<void>|undefined;
 export async function ensureStockEventSchema(){
  if(!ready)ready=(async()=>{
+ await database().query("CREATE TABLE IF NOT EXISTS km_stock_positions(user_id UUID NOT NULL REFERENCES km_users(id),symbol TEXT NOT NULL,qty BIGINT NOT NULL DEFAULT 0 CHECK(qty>=0),cost_krw BIGINT NOT NULL DEFAULT 0 CHECK(cost_krw>=0),PRIMARY KEY(user_id,symbol))");
  await database().query(`CREATE TABLE IF NOT EXISTS km_stock_event_grants(
  id UUID PRIMARY KEY,event_key TEXT NOT NULL,event_name TEXT NOT NULL,
  user_id UUID NOT NULL REFERENCES km_users(id),symbol TEXT NOT NULL CHECK(symbol ~ '^[0-9]{6}$'),
