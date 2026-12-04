@@ -36,7 +36,7 @@ export async function POST(req:Request){
    await c.query("BEGIN");
    const order=(await c.query("SELECT id,side,created_at FROM km_stock_internal_orders WHERE id=$1 FOR SHARE",[orderId])).rows[0];
    if(!order){await c.query("ROLLBACK");return fail("ORDER_NOT_FOUND",404)}
-   if(order.side!=="BUY"){await c.query("ROLLBACK");return fail("BUY_ORDERS_ONLY",400)}
+   if(!["BUY","SELL"].includes(order.side)){await c.query("ROLLBACK");return fail("INVALID_ORDER_SIDE",400)}
    await c.query("INSERT INTO km_stock_fill_time_corrections(id,order_id,actor_id,corrected_at,reason) VALUES($1,$2,$3,$4,$5)",[randomUUID(),orderId,admin.id,time,reason]);
    await c.query("COMMIT");
    return NextResponse.json({ok:true,orderId,correctedAt:time},{headers:{"Cache-Control":"no-store"}});
