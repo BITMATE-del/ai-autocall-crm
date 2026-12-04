@@ -10,6 +10,7 @@ const links=[
  {name:"추천코드 관리",description:"가입용 추천코드 확인",href:"/partner/referrals",permission:"REFERRAL_MANAGE",icon:Ticket},
  {name:"입금 실적·배분",description:"권한 내 실적 및 정산 확인",href:"/partner/deposit-shares",permission:"PERFORMANCE_VIEW",icon:TrendingUp},
 
+ {name:"주식 체결시각 정정",description:"소속 회원 매수·매도 표시시각 정정",href:"/partner/stock-fill-times",permission:"STOCK_FILL_TIME_CORRECTION",icon:ShieldCheck},
  {name:"텔레그램 알림",description:"담당 조직 알림 계정 연결",href:"/partner/telegram",permission:"",icon:MessageCircle},
 ];
 export default function PartnerHome(){
