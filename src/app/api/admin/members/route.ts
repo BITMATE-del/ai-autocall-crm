@@ -4,7 +4,17 @@ import {randomUUID} from "node:crypto";
 import {currentUser,database,init,isAdmin,unseal} from "@/lib/auth";
 export const dynamic="force-dynamic";
 const safeDecode=(value:string|null|undefined)=>{if(!value)return null;try{return unseal(value)}catch(e){console.error("ADMIN_MEMBER_PROFILE_DECRYPT_FAILED",e instanceof Error?e.name:"ERROR");return null}};
-async function schema(){await init();await database().query("ALTER TABLE km_users ADD COLUMN IF NOT EXISTS frozen BOOLEAN NOT NULL DEFAULT FALSE");await database().query("CREATE TABLE IF NOT EXISTS km_admin_member_audit(id UUID PRIMARY KEY,admin_id UUID NOT NULL REFERENCES km_users(id),member_id UUID NOT NULL REFERENCES km_users(id),action TEXT NOT NULL,detail JSONB NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")}
+async function schema(){
+ await init();
+ const db=database();
+ await db.query("ALTER TABLE km_users ADD COLUMN IF NOT EXISTS frozen BOOLEAN NOT NULL DEFAULT FALSE");
+ await db.query("CREATE TABLE IF NOT EXISTS km_admin_member_audit(id UUID PRIMARY KEY,admin_id UUID NOT NULL REFERENCES km_users(id),member_id UUID NOT NULL REFERENCES km_users(id),action TEXT NOT NULL,detail JSONB NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
+ // A new standalone META5FT DB may have member tables but no trading wallet yet.
+ // Mirror the CFD schema so a member balance adjustment never writes to a non-existent ledger.
+ await db.query("CREATE TABLE IF NOT EXISTS km_krw_wallets(user_id UUID PRIMARY KEY REFERENCES km_users(id),balance BIGINT NOT NULL DEFAULT 0 CHECK(balance>=0),updated_at TIMESTAMPTZ DEFAULT NOW())");
+ await db.query("CREATE TABLE IF NOT EXISTS km_cfd_orders(id UUID PRIMARY KEY,user_id UUID NOT NULL REFERENCES km_users(id),request_id UUID NOT NULL,symbol TEXT NOT NULL,direction TEXT NOT NULL,duration_minutes INTEGER NOT NULL,amount_krw BIGINT NOT NULL,entry_price NUMERIC(24,10) NOT NULL,exit_price NUMERIC(24,10),status TEXT NOT NULL DEFAULT 'ACTIVE',result TEXT,payout_krw BIGINT,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),expires_at TIMESTAMPTZ NOT NULL,settled_at TIMESTAMPTZ,UNIQUE(user_id,request_id))");
+ await db.query("CREATE TABLE IF NOT EXISTS km_krw_ledger(id UUID PRIMARY KEY,user_id UUID NOT NULL REFERENCES km_users(id),order_id UUID REFERENCES km_cfd_orders(id),kind TEXT NOT NULL,delta_krw BIGINT NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),UNIQUE(order_id,kind))");
+}
 export async function GET(){const u=await currentUser();if(!u?.id||!(await isAdmin(u.id)))return NextResponse.json({error:"FORBIDDEN"},{status:403});try{
  const db=database();
  const info=await db.query("SELECT to_regclass('public.km_krw_wallets') IS NOT NULL AS wallet,EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='km_users' AND column_name='frozen') AS frozen");
@@ -42,4 +52,4 @@ if(action==="RESTRICTIONS"){
 }
 
 if(action==="PROFILE"){const old=(await c.query("SELECT legal_name,bank,account_holder,referral FROM km_member_profiles WHERE user_id=$1 FOR UPDATE",[id])).rows[0];if(!old){await c.query("ROLLBACK");return NextResponse.json({error:"PROFILE_NOT_FOUND"},{status:404})}await c.query("UPDATE km_member_profiles SET legal_name=$2,bank=$3,account_holder=$4,referral=$5,bank_verified=FALSE WHERE user_id=$1",[id,name,bank,holder,referral||null]);detail={reason,before:old,after:{legal_name:name,bank,account_holder:holder,referral},bankVerificationReset:true}}
-await c.query("INSERT INTO km_admin_member_audit(id,admin_id,member_id,action,detail) VALUES($1,$2,$3,$4,$5::jsonb)",[randomUUID(),admin.id,id,action,JSON.stringify(detail)]);await c.query("COMMIT");return NextResponse.json({ok:true},{headers:{"Cache-Control":"no-store"}})}catch(e){await c.query("ROLLBACK");throw e}finally{c.release()}}catch{return NextResponse.json({error:"UPDATE_FAILED"},{status:503})}}
+await c.query("INSERT INTO km_admin_member_audit(id,admin_id,member_id,action,detail) VALUES($1,$2,$3,$4,$5::jsonb)",[randomUUID(),admin.id,id,action,JSON.stringify(detail)]);await c.query("COMMIT");return NextResponse.json({ok:true},{headers:{"Cache-Control":"no-store"}})}catch(e){await c.query("ROLLBACK");throw e}finally{c.release()}}catch(e){console.error("ADMIN_MEMBER_UPDATE_FAILED",e instanceof Error?e.message:String(e));return NextResponse.json({error:"UPDATE_FAILED"},{status:503})}}
