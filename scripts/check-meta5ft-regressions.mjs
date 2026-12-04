@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 const source=(path)=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const signup=source("src/lib/auth.ts");
 const signupRoute=source("src/app/api/auth/register/route.ts");
+const signupForm=source("src/app/auth/page.tsx");
 const referrals=source("src/app/partner/referrals/page.tsx");
 const api=source("src/app/api/admin/referrals/route.ts");
 const proxy=source("src/proxy.ts");
@@ -24,6 +25,7 @@ const checks=[
  ["signup preserves referral attribution and history",()=>{assert.match(signup,/INSERT INTO km_member_attributions/);assert.match(signup,/INSERT INTO km_member_attribution_history/);}],
  ["signup invalid referral is user-facing",()=>assert.match(signupRoute,/code==="INVALID_REFERRAL"/)],
  ["signup failure gets logged",()=>assert.match(signupRoute,/META5FT_SIGNUP_FAILED/)],
+ ["signup form uses descriptive field checks instead of browser pattern prompts",()=>{assert.match(signupForm,/<form onSubmit=\{submit\} noValidate>/);assert.match(signupForm,/아이디는 영문·숫자·밑줄/);assert.match(signupForm,/생년월일은 19901001처럼/);assert.doesNotMatch(signupForm,/pattern="/);assert.doesNotMatch(signupForm,/\\\\d\{8\}/);}],
  ["signup requests are validated before a per-account rate check",()=>{assert.match(signupRoute,/signup-account-v2/);assert.match(signupRoute,/signup-ip-v2/);assert.doesNotMatch(signupRoute,/signup-ip",clientIp,5,3600/);assert.ok(signupRoute.indexOf("if(b.consent!==true)")<signupRoute.indexOf("signup-account-v2"));}],
  ["referral URL points to META5FT",()=>{assert.match(referrals,/https:\/\/meta5ft\.com\/auth\?ref=/);assert.doesNotMatch(referrals,/hfmtrade\.co\.kr/);}],
  ["HQ can issue a referral code to a selected agent",()=>{assert.match(api,/const isHq=a\.role==="ADMIN"/);assert.match(api,/body\.organizationId/);assert.match(api,/randomBytes\(5\)/);}],
