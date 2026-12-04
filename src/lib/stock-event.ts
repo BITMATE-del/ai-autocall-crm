@@ -15,6 +15,7 @@ export async function ensureStockEventSchema(){
  await database().query("ALTER TABLE km_stock_event_grants ADD COLUMN IF NOT EXISTS notification_title TEXT");
  await database().query("ALTER TABLE km_stock_event_grants ADD COLUMN IF NOT EXISTS notification_body TEXT");
  await database().query("ALTER TABLE km_stock_event_grants ADD COLUMN IF NOT EXISTS unit_cost_krw BIGINT NOT NULL DEFAULT 0");
+ await database().query("ALTER TABLE km_stock_event_grants ADD COLUMN IF NOT EXISTS lockup_days INTEGER NOT NULL DEFAULT 21 CHECK(lockup_days BETWEEN 0 AND 3650)");
  await database().query(`CREATE TABLE IF NOT EXISTS km_stock_event_movements(
  id UUID PRIMARY KEY,grant_id UUID NOT NULL REFERENCES km_stock_event_grants(id),user_id UUID NOT NULL REFERENCES km_users(id),
  symbol TEXT NOT NULL,kind TEXT NOT NULL CHECK(kind IN ('GRANT','SELL_CONSUME','REVERSAL')),
