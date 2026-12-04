@@ -1,5 +1,6 @@
 import {NextResponse} from "next/server";
 import {randomUUID} from "node:crypto";
+import type {PoolClient} from "pg";
 import {database,currentUser} from "@/lib/auth";
 import {actorFor,permitted,type Actor} from "@/lib/org-access";
 import {ensureStockEventSchema} from "@/lib/stock-event";
@@ -8,7 +9,7 @@ const error=(message:string,status=400)=>NextResponse.json({error:message},{stat
 async function superAdmin(){const u=await currentUser();if(!u?.id)return null;const a=await actorFor(u.id!);return a?.active&&a.role!=="ADMIN"&&a.org&&await permitted(a,"STOCK_EVENT_GRANT")?u:null}
 // Scope event grants to the credited agent or the parent sub-HQ, never to an unrelated member.
 const scopeOf=(actor:Actor)=>({sql:actor.role==="AGENT"?"agent_id=$2":"sub_hq_id=$2",id:actor.role==="AGENT"?actor.id:actor.org!});
-async function assigned(actor:Actor,userId:string,client=database()){if(!actor.active||!actor.org)return false;const s=scopeOf(actor);const q=await client.query("SELECT 1 FROM km_member_attributions WHERE user_id=$1 AND "+s.sql,[userId,s.id]);return !!q.rowCount}
+async function assigned(actor:Actor,userId:string,client:ReturnType<typeof database>|PoolClient=database()){if(!actor.active||!actor.org)return false;const s=scopeOf(actor);const q=await client.query("SELECT 1 FROM km_member_attributions WHERE user_id=$1 AND "+s.sql,[userId,s.id]);return !!q.rowCount}
 const originOK=(req:Request)=>{const origin=req.headers.get("origin");const host=(req.headers.get("x-forwarded-host")||req.headers.get("host")||new URL(req.url).host).split(",")[0].trim();try{return !!origin&&new URL(origin).host===host}catch{return false}};
 export async function GET(req:Request){
  const u=await superAdmin().catch(()=>null);if(!u)return error("PERMISSION_DENIED",403);
