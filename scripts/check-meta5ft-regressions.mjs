@@ -23,6 +23,8 @@ const fillTimeSchema=source("src/lib/stock-fill-time-correction.ts");
 const fillTimeUi=source("src/app/admin/stock-fill-times/page.tsx");
 const fillTimeTrades=source("src/app/api/stocks/trade/route.ts");
 const memberPage=source("src/app/page.tsx");
+const metaLayout=source("src/app/layout.tsx");
+const metaPreview=source("src/app/opengraph-image.tsx");
 const stockSchema=source("src/lib/stock-event.ts");
 const stockOrders=source("src/app/api/stocks/trade/route.ts");
 const adminGrants=source("src/app/api/admin/stock-events/route.ts");
@@ -59,6 +61,7 @@ const checks=[
  ["stock fill time corrections require HQ audit",()=>{assert.match(fillTimeAdmin,/HEADQUARTERS_ONLY/);assert.match(fillTimeAdmin,/\["BUY","SELL"\]\.includes\(order\.side\)/);assert.doesNotMatch(fillTimeAdmin,/BUY_ORDERS_ONLY/);assert.match(fillTimeAdmin,/reason.length<10/);}],
  ["member history retains original fill time",()=>{assert.match(fillTimeTrades,/original_created_at/);assert.match(fillTimeTrades,/correction_reason/);assert.doesNotMatch(memberPage,/관리자 표시시각 정정|원본 체결시각:/);assert.match(memberPage,/new Date\(o\.created_at\)\.toLocaleString\("ko-KR"\)/);}],
  ["admin fill-time UI exposes reason and original value",()=>{assert.match(fillTimeUi,/원본 체결시각/);assert.match(fillTimeUi,/정정 사유/);assert.match(fillTimeUi,/매수·매도 체결내역/);assert.match(fillTimeUi,/editing\.side==="BUY"\?"매수":"매도"/);}],
+ ["social link preview shows META5FT not Samsung",()=>{assert.match(metaLayout,/images:\[\{url:"\/opengraph-image"/);assert.match(metaLayout,/metadataBase: new URL\("https:\/\/meta5ft\.com"\)/);assert.match(metaPreview,/META5FT/);assert.doesNotMatch(metaPreview,/SAMSUNG|hfmtrade/);}],
  ["trade card uses META5FT branding",()=>{assert.match(share,/assets\/brand\/meta5ft-logo\.svg/);assert.doesNotMatch(share,/hfm-korea-original-logo/);}]
 ];
 for(const [name,test] of checks){try{test();console.log("PASS",name)}catch(error){console.error("FAIL",name);throw error}}
