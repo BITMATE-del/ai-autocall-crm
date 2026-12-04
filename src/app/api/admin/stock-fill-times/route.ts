@@ -26,7 +26,7 @@ export async function POST(req:Request){
  const origin=req.headers.get("origin"),host=(req.headers.get("x-forwarded-host")||req.headers.get("host")||new URL(req.url).host).split(",")[0].trim();
  try{if(!origin||new URL(origin).host!==host)return fail("INVALID_ORIGIN",403)}catch{return fail("INVALID_ORIGIN",403)}
  const body=await req.json().catch(()=>null),orderId=String(body?.orderId||""),reason=String(body?.reason||"").trim(),time=String(body?.correctedAt||"");
- if(!uuid.test(orderId)||reason.length<10||reason.length>500||!/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/.test(time))return fail("INVALID_INPUT",400);
+ if(!uuid.test(orderId)||reason.length<10||reason.length>500||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(time))return fail("INVALID_INPUT",400);
  const date=new Date(time);
  if(!Number.isFinite(date.getTime())||date.toISOString()!==time||date.getTime()<Date.UTC(2020,0,1)||date.getTime()>Date.now()+60000)return fail("INVALID_CORRECTION_TIME",400);
  try{
