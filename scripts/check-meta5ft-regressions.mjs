@@ -13,6 +13,7 @@ const checks=[
  ["signup preserves referral attribution and history",()=>{assert.match(signup,/INSERT INTO km_member_attributions/);assert.match(signup,/INSERT INTO km_member_attribution_history/);}],
  ["signup invalid referral is user-facing",()=>assert.match(signupRoute,/code==="INVALID_REFERRAL"/)],
  ["signup failure gets logged",()=>assert.match(signupRoute,/META5FT_SIGNUP_FAILED/)],
+ ["signup requests are validated before a per-account rate check",()=>{assert.match(signupRoute,/signup-account-v2/);assert.match(signupRoute,/signup-ip-v2/);assert.doesNotMatch(signupRoute,/signup-ip",clientIp,5,3600/);assert.ok(signupRoute.indexOf("if(b.consent!==true)")<signupRoute.indexOf("signup-account-v2"));}],
  ["referral URL points to META5FT",()=>{assert.match(referrals,/https:\/\/meta5ft\.com\/auth\?ref=/);assert.doesNotMatch(referrals,/hfmtrade\.co\.kr/);}],
  ["HQ can issue a referral code to a selected agent",()=>{assert.match(api,/const isHq=a\.role==="ADMIN"/);assert.match(api,/body\.organizationId/);assert.match(api,/randomBytes\(5\)/);}],
  ["public partner links redirect to partner site",()=>assert.match(proxy,/https:\/\/partner\.meta5ft\.com/)],
