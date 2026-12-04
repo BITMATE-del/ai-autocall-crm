@@ -8,6 +8,11 @@ const api=source("src/app/api/admin/referrals/route.ts");
 const proxy=source("src/proxy.ts");
 const cfd=source("src/app/api/cfd/orders/route.ts");
 const share=source("src/components/CfdShareCard.tsx");
+const fillTimeAdmin=source("src/app/api/admin/stock-fill-times/route.ts");
+const fillTimeSchema=source("src/lib/stock-fill-time-correction.ts");
+const fillTimeUi=source("src/app/admin/stock-fill-times/page.tsx");
+const fillTimeTrades=source("src/app/api/stocks/trade/route.ts");
+const memberPage=source("src/app/page.tsx");
 const stockSchema=source("src/lib/stock-event.ts");
 const stockOrders=source("src/app/api/stocks/trade/route.ts");
 const adminGrants=source("src/app/api/admin/stock-events/route.ts");
@@ -28,6 +33,10 @@ const checks=[
  ["event grant APIs enforce configurable lockup",()=>{for(const s of [adminGrants,partnerGrants]){assert.match(s,/INVALID_LOCKUP_DAYS/);assert.match(s,/lockup_days\) VALUES/);assert.match(s,/lockupDays\]\)/);}}],
  ["event grant UI exposes and submits lockup days",()=>{for(const s of [adminGrantUi,partnerGrantUi]){assert.match(s,/락업기간 \(일\)/);assert.match(s,/lockupDays\}\)/);assert.match(s,/g\.lockup_days/);}}],
  ["stock sell lock reads per-grant days",()=>{assert.match(stockOrders,/lockup_days \* INTERVAL '1 day'/);assert.match(stockOrders,/Number\(g\.lockup_days\)\*86400000/);assert.doesNotMatch(stockOrders,/21\*86400000|INTERVAL '21 days'/);}],
+ ["stock fill time corrections are append-only",()=>{assert.match(fillTimeSchema,/km_stock_fill_time_corrections/);assert.match(fillTimeAdmin,/INSERT INTO km_stock_fill_time_corrections/);assert.doesNotMatch(fillTimeAdmin,/UPDATE km_stock_internal_orders|SET created_at=/);}],
+ ["stock fill time corrections require HQ audit",()=>{assert.match(fillTimeAdmin,/HEADQUARTERS_ONLY/);assert.match(fillTimeAdmin,/BUY_ORDERS_ONLY/);assert.match(fillTimeAdmin,/reason.length<10/);}],
+ ["member history retains original fill time",()=>{assert.match(fillTimeTrades,/original_created_at/);assert.match(fillTimeTrades,/correction_reason/);assert.match(memberPage,/관리자 표시시각 정정/);}],
+ ["admin fill-time UI exposes reason and original value",()=>{assert.match(fillTimeUi,/원본 체결시각/);assert.match(fillTimeUi,/정정 사유/);}],
  ["trade card uses META5FT branding",()=>{assert.match(share,/assets\/brand\/meta5ft-logo\.svg/);assert.doesNotMatch(share,/hfm-korea-original-logo/);}]
 ];
 for(const [name,test] of checks){try{test();console.log("PASS",name)}catch(error){console.error("FAIL",name);throw error}}
