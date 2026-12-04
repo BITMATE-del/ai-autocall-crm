@@ -20,4 +20,4 @@ if(holder!==legalName)return fail("예금주와 신청자 실명이 일치해야
 if(b.consent!==true)return fail("개인정보 수집 및 이용에 동의해주세요.");
 const u=await register({username,password,legalName,birthDate:birth.slice(0,4)+"-"+birth.slice(4,6)+"-"+birth.slice(6),phone,referral,bank,account,holder});
 await createSession(u);return NextResponse.json({user:u},{status:201})
-}catch(e){if((e as {code?:string}).code==="23505")return fail("이미 사용 중인 아이디입니다.",409);return fail("가입 처리 중 문제가 발생했습니다.",500)}}
+}catch(e){const code=(e as {code?:string}).code;if(code==="23505")return fail("이미 사용 중인 아이디입니다.",409);if(code==="INVALID_REFERRAL")return fail("추천코드가 유효하지 않거나 사용이 중지되었습니다.",400);console.error("META5FT_SIGNUP_FAILED",{code:code||"UNKNOWN",message:e instanceof Error?e.message:String(e)});return fail("가입 처리 중 문제가 발생했습니다.",500)}}
