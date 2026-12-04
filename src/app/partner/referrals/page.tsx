@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useState} from "react";
 type Code={id:string;code:string;status:string;username:string};
-const signup=(code:string)=>"https://hfmtrade.co.kr/auth?ref="+encodeURIComponent(code);
+const signup=(code:string)=>"https://meta5ft.com/auth?ref="+encodeURIComponent(code);
 export default function Referrals(){
  const [codes,setCodes]=useState<Code[]>([]),[customCode,setCustomCode]=useState(""),[error,setError]=useState(""),[message,setMessage]=useState(""),[busy,setBusy]=useState(false);
  async function load(){try{
@@ -27,7 +27,7 @@ export default function Referrals(){
   <h2 style={{fontSize:17,marginTop:0}}>회원가입 추천코드 생성</h2>
   <p style={{fontSize:13,color:"#64748b"}}>원하는 코드를 직접 입력하세요. 생성된 코드는 내 조직에만 귀속됩니다.</p>
   <div style={{display:"flex",alignItems:"center",flexWrap:"wrap",gap:10}}>
-   <input aria-label="추천코드 입력" value={customCode} onChange={e=>setCustomCode(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g,"").slice(0,24))} placeholder="예: HFM2026" maxLength={24} autoComplete="off" style={{padding:"11px 13px",minWidth:230,border:"1px solid #dce3ec",borderRadius:8}}/>
+   <input aria-label="추천코드 입력" value={customCode} onChange={e=>setCustomCode(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g,"").slice(0,24))} placeholder="예: META5FT2026" maxLength={24} autoComplete="off" style={{padding:"11px 13px",minWidth:230,border:"1px solid #dce3ec",borderRadius:8}}/>
    <button type="button" onClick={issue} disabled={busy||customCode.length<4} style={{padding:"11px 20px",border:0,borderRadius:8,background:"#3468ba",color:"white",fontWeight:700,opacity:busy||customCode.length<4?0.6:1}}>{busy?"처리 중":"추천코드 생성"}</button>
   </div>
   <p style={{fontSize:12,color:"#64748b"}}>영문·숫자·하이픈(-)·밑줄(_) 4~24자 · 다른 조직에서 사용 중인 코드는 생성 불가</p>
