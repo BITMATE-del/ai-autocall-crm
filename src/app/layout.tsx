@@ -1,10 +1,27 @@
 import type { Metadata } from "next";
 import "./globals.css";
+const title="META5FT | 주식 · CFD 거래 서비스";
+const description="META5FT 공식 거래 서비스. 주식과 CFD 시장 정보 및 계정 서비스를 확인하세요.";
 export const metadata: Metadata = {
-  title: "META5FT ㅣ CFD 거래 서비스",
-  description: "",
-  openGraph: { title: "META5FT ㅣ CFD 거래 서비스", description: "", siteName: "META5FT" },
-  twitter: { card: "summary", title: "META5FT ㅣ CFD 거래 서비스", description: "" },
+  metadataBase: new URL("https://meta5ft.com"),
+  title,
+  description,
+  alternates: { canonical: "/" },
+  openGraph: {
+    type:"website",
+    locale:"ko_KR",
+    url:"https://meta5ft.com",
+    title,
+    description,
+    siteName:"META5FT",
+    images:[{url:"/opengraph-image",width:1200,height:630,alt:"META5FT 공식 거래 서비스"}],
+  },
+  twitter: {
+    card:"summary_large_image",
+    title,
+    description,
+    images:["/opengraph-image"],
+  },
   icons: { icon: "/assets/brand/meta5ft-logo.svg" },
 };
 export default function RootLayout({ children }: { children: React.ReactNode }) {
