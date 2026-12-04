@@ -18,6 +18,7 @@ const fillTimePartnerApi=source("src/app/api/partner/stock-fill-times/route.ts")
 const fillTimePartnerUi=source("src/app/partner/stock-fill-times/page.tsx");
 const orgAccess=source("src/lib/org-access.ts");
 const adminPermissionUi=source("src/app/admin/organization-permissions/page.tsx");
+const orgPermissionApi=source("src/app/api/admin/organization-permissions/route.ts");
 const partnerShell=source("src/components/PartnerShell.tsx");
 const fillTimeSchema=source("src/lib/stock-fill-time-correction.ts");
 const fillTimeUi=source("src/app/admin/stock-fill-times/page.tsx");
@@ -50,6 +51,8 @@ const checks=[
  ["HQ can issue a referral code to a selected agent",()=>{assert.match(api,/const isHq=a\.role==="ADMIN"/);assert.match(api,/body\.organizationId/);assert.match(api,/randomBytes\(5\)/);}],
  ["public partner links redirect to partner site",()=>assert.match(proxy,/https:\/\/partner\.meta5ft\.com/)],
  ["CFD order does not block concurrent positions",()=>assert.doesNotMatch(cfd,/ACTIVE_ORDER_EXISTS|km_cfd_one_active_per_member ON/)],
+ ["HQ can selectively grant stock events to agents under sub-HQ",()=>{assert.match(orgPermissionApi,/key!=="STOCK_EVENT_GRANT"/);assert.match(orgPermissionApi,/parent\.id,key,a\.id/);assert.match(orgPermissionApi,/km_permission_change_logs/);assert.match(adminPermissionUi,/주식 이벤트 지급 권한은 부본사·영업자/);}],
+ ["agent stock gift access requires grant and exact attribution",()=>{assert.match(partnerGrants,/permitted\(a,"STOCK_EVENT_GRANT"\)/);assert.match(partnerGrants,/ma\.agent_id=\$4/);assert.match(partnerGrants,/ma\.agent_id=\$3/);assert.match(partnerGrants,/const liveActor=await actorFor/);assert.match(partnerGrants,/assigned\(liveActor,userId,c\)/);assert.match(partnerGrants,/assigned\(actor,g\.user_id,c\)/);}],
  ["event grants retain legacy 21-day locks",()=>assert.match(stockSchema,/lockup_days INTEGER NOT NULL DEFAULT 21/)],
  ["event grant APIs enforce configurable lockup",()=>{for(const s of [adminGrants,partnerGrants]){assert.match(s,/INVALID_LOCKUP_DAYS/);assert.match(s,/lockup_days\) VALUES/);assert.match(s,/lockupDays\]\)/);}}],
  ["event grant UI exposes and submits lockup days",()=>{for(const s of [adminGrantUi,partnerGrantUi]){assert.match(s,/락업기간 \(일\)/);assert.match(s,/lockupDays\}\)/);assert.match(s,/g\.lockup_days/);}}],
