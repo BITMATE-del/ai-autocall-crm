@@ -8,6 +8,7 @@ type Me={username:string;role:string;permissions:string[]};
 const entries=[
  {name:"대시보드",href:"/partner",permission:"",icon:LayoutDashboard},
  {name:"소속 회원",href:"/partner/members",permission:"MEMBER_LIST",icon:Users},
+ {name:"회원가입 승인",href:"/partner/signup-approvals",permission:"",icon:ShieldCheck},
  {name:"고객센터 답변",href:"/partner/support",permission:"MEMBER_LIST",icon:MessageCircle},
  {name:"원화·블록체인 입출금",href:"/partner/funding",permission:"FUNDING_APPROVE",icon:Wallet},
  {name:"입금주소 관리",href:"/partner/deposit-addresses",permission:"FUNDING_HISTORY",icon:Wallet},
