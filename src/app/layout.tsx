@@ -14,13 +14,13 @@ export const metadata: Metadata = {
     title,
     description,
     siteName:"META5FT",
-    images:[{url:"/opengraph-image",width:1200,height:630,alt:"META5FT 공식 거래 서비스"}],
+    images:[{url:"/opengraph-image?v=logo-20261204",width:1200,height:630,alt:"META5FT 공식 로고"}],
   },
   twitter: {
     card:"summary_large_image",
     title,
     description,
-    images:["/opengraph-image"],
+    images:["/opengraph-image?v=logo-20261204"],
   },
   icons: { icon: "/assets/brand/meta5ft-logo.svg" },
 };
