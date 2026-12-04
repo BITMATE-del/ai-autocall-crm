@@ -3,8 +3,8 @@ import {useEffect,useState} from "react";
 import Link from "next/link";
 type Org={id:string;name:string;type:string;username:string|null;status?:string};
 const ROOT="00000000-0000-4000-8000-000000000001";
-const displayName=(x:Org)=>x.type==="HQ"&&x.name.trim().toUpperCase().includes("K-MARKETS")?"HFM KOREA 본사":x.name;
-const messages:Record<string,string>={INVALID_INPUT:"입력값을 확인해 주세요.",INVALID_NAME:"조직명은 2~65자로 입력해 주세요.",INVALID_USERNAME:"로그인 아이디는 영문·숫자·밑줄 4~20자로 입력해 주세요.",INVALID_PASSWORD:"초기 비밀번호는 12~128자로 입력해 주세요.",USERNAME_TAKEN:"이미 사용 중인 아이디입니다.",INVALID_ORG_PARENT:"상위 조직을 확인해 주세요.",HQ_ONLY:"부본사 생성은 본사만 가능합니다.",FORBIDDEN:"조직 생성 권한이 없습니다.",ORG_CREATE_FAILED:"조직 생성에 실패했습니다. 다시 시도해 주세요."};
+const displayName=(x:Org)=>x.type==="HQ"?"META5FT 본사":x.name;
+const messages:Record<string,string>={INVALID_INPUT:"입력값을 확인해 주세요.",INVALID_NAME:"조직명은 2~65자로 입력해 주세요.",INVALID_USERNAME:"로그인 아이디는 영문·숫자·밑줄 4~20자로 입력해 주세요.",INVALID_PASSWORD:"초기 비밀번호는 12~128자로 입력해 주세요.",USERNAME_TAKEN:"이미 사용 중인 아이디입니다.",INVALID_ORG_PARENT:"상위 조직을 확인해 주세요.",HQ_ONLY:"부본사 생성은 본사만 가능합니다.",FORBIDDEN:"조직 생성 권한이 없습니다.",ORG_CREATE_FAILED:"조직 생성 중 서버 오류가 발생했습니다.",ORG_DB_UNAVAILABLE:"조직 데이터베이스를 준비할 수 없습니다. 관리자에게 문의해 주세요.",LOGIN_REQUIRED:"다시 로그인해 주세요.",SUSPENDED:"정지된 계정입니다.",NO_DELEGATION:"영업자 생성 권한이 없습니다."};
 export default function Organizations(){
  const [items,setItems]=useState<Org[]>([]),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [type,setType]=useState("SUB_HQ"),[name,setName]=useState(""),[username,setUsername]=useState(""),[password,setPassword]=useState(""),[selected,setSelected]=useState(ROOT),[busy,setBusy]=useState(false);
@@ -39,7 +39,7 @@ export default function Organizations(){
  <div style={{display:"flex",flexWrap:"wrap",gap:9,alignItems:"center"}}>
  <select aria-label="생성할 조직 유형" value={type} onChange={e=>setType(e.target.value)}><option value="SUB_HQ">부본사</option><option value="AGENT">영업자</option></select>
  {type==="AGENT"&&<select aria-label="영업자 소속 조직" value={selected} onChange={e=>setSelected(e.target.value)}>
- <option value={ROOT}>HFM KOREA 본사 직속</option>
+ <option value={ROOT}>META5FT 본사 직속</option>
  {items.filter(x=>x.type==="SUB_HQ"&&(!x.status||x.status==="ACTIVE")).map(x=><option key={x.id} value={x.id}>{x.name}</option>)}
  </select>}
  <input aria-label="조직명" placeholder="조직명 (2자 이상)" maxLength={65} value={name} onChange={e=>setName(e.target.value)}/>
