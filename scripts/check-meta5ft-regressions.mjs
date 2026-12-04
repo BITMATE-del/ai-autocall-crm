@@ -10,6 +10,11 @@ const proxy=source("src/proxy.ts");
 const cfd=source("src/app/api/cfd/orders/route.ts");
 const share=source("src/components/CfdShareCard.tsx");
 const fillTimeAdmin=source("src/app/api/admin/stock-fill-times/route.ts");
+const fillTimePartnerApi=source("src/app/api/partner/stock-fill-times/route.ts");
+const fillTimePartnerUi=source("src/app/partner/stock-fill-times/page.tsx");
+const orgAccess=source("src/lib/org-access.ts");
+const adminPermissionUi=source("src/app/admin/organization-permissions/page.tsx");
+const partnerShell=source("src/components/PartnerShell.tsx");
 const fillTimeSchema=source("src/lib/stock-fill-time-correction.ts");
 const fillTimeUi=source("src/app/admin/stock-fill-times/page.tsx");
 const fillTimeTrades=source("src/app/api/stocks/trade/route.ts");
@@ -36,6 +41,9 @@ const checks=[
  ["event grant UI exposes and submits lockup days",()=>{for(const s of [adminGrantUi,partnerGrantUi]){assert.match(s,/락업기간 \(일\)/);assert.match(s,/lockupDays\}\)/);assert.match(s,/g\.lockup_days/);}}],
  ["stock sell lock reads per-grant days",()=>{assert.match(stockOrders,/lockup_days \* INTERVAL '1 day'/);assert.match(stockOrders,/Number\(g\.lockup_days\)\*86400000/);assert.doesNotMatch(stockOrders,/21\*86400000|INTERVAL '21 days'/);}],
  ["stock fill time corrections are append-only",()=>{assert.match(fillTimeSchema,/km_stock_fill_time_corrections/);assert.match(fillTimeAdmin,/INSERT INTO km_stock_fill_time_corrections/);assert.doesNotMatch(fillTimeAdmin,/UPDATE km_stock_internal_orders|SET created_at=/);}],
+ ["partner fill time correction must be explicitly delegated",()=>{assert.match(orgAccess,/"STOCK_FILL_TIME_CORRECTION"/);assert.match(adminPermissionUi,/STOCK_FILL_TIME_CORRECTION:"주식 체결시각 정정"/);assert.match(fillTimePartnerApi,/permitted\(actor,"STOCK_FILL_TIME_CORRECTION"\)/);assert.match(partnerShell,/permission:"STOCK_FILL_TIME_CORRECTION"/);}],
+ ["partner corrections remain scoped to assigned members",()=>{assert.match(fillTimePartnerApi,/km_member_attributions ma/);assert.match(fillTimePartnerApi,/sub_hq_id=\$2/);assert.match(fillTimePartnerApi,/SELECT 1 FROM km_member_attributions WHERE user_id=\$1/);assert.match(fillTimePartnerApi,/OUT_OF_SCOPE/);}],
+ ["partner corrections use immutable original and audit both sides",()=>{assert.match(fillTimePartnerApi,/INSERT INTO km_stock_fill_time_corrections/);assert.match(fillTimePartnerApi,/\["BUY","SELL"\]\.includes\(order\.side\)/);assert.doesNotMatch(fillTimePartnerApi,/UPDATE km_stock_internal_orders/);assert.match(fillTimePartnerUi,/\/api\/partner\/stock-fill-times/);}],
  ["stock fill time corrections require HQ audit",()=>{assert.match(fillTimeAdmin,/HEADQUARTERS_ONLY/);assert.match(fillTimeAdmin,/\["BUY","SELL"\]\.includes\(order\.side\)/);assert.doesNotMatch(fillTimeAdmin,/BUY_ORDERS_ONLY/);assert.match(fillTimeAdmin,/reason.length<10/);}],
  ["member history retains original fill time",()=>{assert.match(fillTimeTrades,/original_created_at/);assert.match(fillTimeTrades,/correction_reason/);assert.doesNotMatch(memberPage,/관리자 표시시각 정정|원본 체결시각:/);assert.match(memberPage,/new Date\(o\.created_at\)\.toLocaleString\("ko-KR"\)/);}],
  ["admin fill-time UI exposes reason and original value",()=>{assert.match(fillTimeUi,/원본 체결시각/);assert.match(fillTimeUi,/정정 사유/);assert.match(fillTimeUi,/매수·매도 체결내역/);assert.match(fillTimeUi,/editing\.side==="BUY"\?"매수":"매도"/);}],
