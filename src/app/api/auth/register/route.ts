@@ -1,5 +1,5 @@
 import {NextRequest,NextResponse} from "next/server";
-import {createSession,register,throttle} from "@/lib/auth";
+import {register,throttle} from "@/lib/auth";
 const fail=(error:string,status=400)=>NextResponse.json({error},{status});
 const banks=new Set(["KB국민은행","신한은행","우리은행","하나은행","NH농협은행","IBK기업은행","SC제일은행","카카오뱅크","케이뱅크","토스뱅크","부산은행","대구은행","경남은행","광주은행","전북은행","제주은행","수협은행","우체국","새마을금고","신협"]);
 export async function POST(req:NextRequest){try{
