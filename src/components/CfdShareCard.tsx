@@ -3,7 +3,7 @@ import {useEffect,useState} from "react";
 import {Download,Share2,X} from "lucide-react";
 import "./CfdShareCard.css";
 type Trade={id:string;symbol:string;side:string;result:string;profitKrw:number;settledAt:string;roiPercent?:number|null;qty?:number;stockName?:string|null};
-const logo="/assets/brand/hfm-korea-original-logo.png";
+const logo="/assets/brand/meta5ft-logo.svg";
 const money=(n:number)=>(n>0?"+":n<0?"−":"")+Math.abs(n).toLocaleString("ko-KR")+"원";
 const date=(s:string)=>new Date(s).toLocaleString("ko-KR",{timeZone:"Asia/Seoul"});
 export default function CfdShareCard({id,close,kind="CFD"}:{id:string;close:()=>void;kind?:"CFD"|"STOCK"}){
@@ -36,9 +36,9 @@ export default function CfdShareCard({id,close,kind="CFD"}:{id:string;close:()=>
    rect("#e5eaf1",72,931,756,2);
    text("거래 종료",72,999,25,"#71829e");
    text(date(trade.settledAt),320,999,27,"#172b52",700);
-   text("HFM KOREA  ·  CONFIRMED TRADE",72,1080,22,"#91a0b4",600);
+   text("META5FT  ·  CONFIRMED TRADE",72,1080,22,"#91a0b4",600);
    const blob=await new Promise<Blob>((ok,fail)=>c.toBlob(b=>b?ok(b):fail(Error("PNG 생성 실패")),"image/png"));
-   const filename="HFM-KOREA-"+kind+"-"+id.slice(0,8)+".png";
+   const filename="META5FT-"+kind+"-"+id.slice(0,8)+".png";
    if(share&&navigator.canShare&&navigator.share){const f=new File([blob],filename,{type:"image/png"});if(navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}}
    const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
   }catch(e){if(e instanceof Error&&e.name!=="AbortError")setError(e.message)}finally{setBusy(false)}
@@ -46,7 +46,7 @@ export default function CfdShareCard({id,close,kind="CFD"}:{id:string;close:()=>
  return <div className="hfmShareOverlay" role="presentation" onClick={close}><section className="hfmShareModal" role="dialog" aria-modal="true" aria-label="거래결과 카드" onClick={e=>e.stopPropagation()}>
  <header className="hfmShareHeader"><div><strong>거래결과 카드</strong><span>확정된 거래 기록으로 생성됩니다.</span></div><button type="button" aria-label="닫기" className="hfmShareClose" onClick={close}><X size={20}/></button></header>
  {!trade&&!error&&<div className="hfmShareLoading" role="status">거래 결과를 불러오는 중입니다.</div>}
- {trade&&<div className="hfmSharePreview"><div className="hfmShareBrand"><img src={logo} alt="HFM KOREA"/></div><div className="hfmSharePaper"><div className="hfmShareEyebrow">{kind==="STOCK"?"STOCK / TRADE RESULT":"CFD / TRADE RESULT"}</div><h2>{kind==="STOCK"&&trade.stockName?trade.stockName:trade.symbol}</h2>{kind==="STOCK"&&trade.stockName&&<div style={{color:"#7b8ba3",fontSize:12,fontWeight:600,marginTop:-14,marginBottom:21}}>{trade.symbol}</div>}<div className="hfmShareDetails"><div><span>거래 방향</span><strong>{kind==="STOCK"?"매도 완료":trade.side==="UP"?"상승":"하락"}</strong></div><div><span>거래 결과</span><strong className={trade.result==="LOSS"?"hfmShareLoss":"hfmShareWin"}>{kind==="STOCK"?(trade.profitKrw>0?"수익":trade.profitKrw<0?"손실":"손익 없음"):trade.result}</strong></div></div><div className="hfmShareProfit"><span>확정 손익</span><strong className={trade.profitKrw<0?"hfmShareLoss":""}>{money(trade.profitKrw)}</strong></div>{kind==="STOCK"&&trade.roiPercent!==null&&trade.roiPercent!==undefined&&<div className="hfmShareDate"><span>확정 수익률</span><b>{trade.roiPercent.toLocaleString("ko-KR")}%</b></div>}<div className="hfmShareDate"><span>거래 종료</span><b>{date(trade.settledAt)}</b></div><div className="hfmShareSignature">HFM KOREA · CONFIRMED TRADE</div></div></div>}
+ {trade&&<div className="hfmSharePreview"><div className="hfmShareBrand"><img src={logo} alt="META5FT"/></div><div className="hfmSharePaper"><div className="hfmShareEyebrow">{kind==="STOCK"?"STOCK / TRADE RESULT":"CFD / TRADE RESULT"}</div><h2>{kind==="STOCK"&&trade.stockName?trade.stockName:trade.symbol}</h2>{kind==="STOCK"&&trade.stockName&&<div style={{color:"#7b8ba3",fontSize:12,fontWeight:600,marginTop:-14,marginBottom:21}}>{trade.symbol}</div>}<div className="hfmShareDetails"><div><span>거래 방향</span><strong>{kind==="STOCK"?"매도 완료":trade.side==="UP"?"상승":"하락"}</strong></div><div><span>거래 결과</span><strong className={trade.result==="LOSS"?"hfmShareLoss":"hfmShareWin"}>{kind==="STOCK"?(trade.profitKrw>0?"수익":trade.profitKrw<0?"손실":"손익 없음"):trade.result}</strong></div></div><div className="hfmShareProfit"><span>확정 손익</span><strong className={trade.profitKrw<0?"hfmShareLoss":""}>{money(trade.profitKrw)}</strong></div>{kind==="STOCK"&&trade.roiPercent!==null&&trade.roiPercent!==undefined&&<div className="hfmShareDate"><span>확정 수익률</span><b>{trade.roiPercent.toLocaleString("ko-KR")}%</b></div>}<div className="hfmShareDate"><span>거래 종료</span><b>{date(trade.settledAt)}</b></div><div className="hfmShareSignature">META5FT · CONFIRMED TRADE</div></div></div>}
  {error&&<p role="alert" className="hfmShareError">{error}</p>}
  <div className="hfmShareActions"><button className="hfmShareDownload" disabled={!trade||busy} onClick={()=>void makeImage(false)}><Download size={17}/>{busy?"이미지 생성 중":"PNG 저장"}</button><button className="hfmShareSend" disabled={!trade||busy} onClick={()=>void makeImage(true)}><Share2 size={17}/>이미지 공유</button></div>
  </section></div>
