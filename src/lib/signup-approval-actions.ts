@@ -1,6 +1,6 @@
 import {NextResponse} from "next/server";
 import {randomUUID} from "node:crypto";
-import {database,currentUser} from "@/lib/auth";
+import {database,currentUser,unseal} from "@/lib/auth";
 import {actorFor,type Actor} from "@/lib/org-access";
 import {ensureSignupApprovalSchema} from "@/lib/signup-approval";
 const fail=(error:string,status=400)=>NextResponse.json({error},{status});
@@ -23,6 +23,37 @@ export async function listSignupApprovals(req:Request,kind:"hq"|"partner"){
  if(!authorized)return fail("FORBIDDEN",403);
  try{
   await ensureSignupApprovalSchema();
+  const detailId=new URL(req.url).searchParams.get("userId");
+  if(detailId!==null){
+   if(!uuid.test(detailId))return fail("INVALID_MEMBER_ID",400);
+   const actor=authorized.actor;
+   const scope=scopeCondition(actor,"ma",2);
+   const details=await database().query(`SELECT a.user_id,a.status,a.created_at,u.username,p.legal_name,p.birth_date,
+    p.phone_ciphertext,p.referral,p.bank,p.account_ciphertext,p.account_holder,p.bank_verified,
+    ma.organization_id,org.name AS organization_name,agent.username AS agent_username,
+    suborg.name AS sub_hq_name
+    FROM km_signup_approvals a
+    JOIN km_users u ON u.id=a.user_id
+    JOIN km_member_attributions ma ON ma.user_id=a.user_id
+    JOIN km_member_profiles p ON p.user_id=a.user_id
+    LEFT JOIN km_organizations org ON org.id=ma.organization_id
+    LEFT JOIN km_users agent ON agent.id=ma.agent_id
+    LEFT JOIN km_organizations suborg ON suborg.id=ma.sub_hq_id
+    WHERE a.user_id=$1 AND ${scope.sql} LIMIT 1`,[detailId,...scope.args]);
+   const row=details.rows[0];
+   if(!row)return fail("NOT_FOUND",404);
+   // Sensitive fields are decrypted only after the server has enforced organization scope.
+   let phone:string,account:string;
+   try{phone=unseal(row.phone_ciphertext);account=unseal(row.account_ciphertext)}catch{
+    return fail("PROFILE_DECRYPT_UNAVAILABLE",503);
+   }
+   return NextResponse.json({application:{
+    user_id:row.user_id,username:row.username,status:row.status,created_at:row.created_at,
+    legal_name:row.legal_name,birth_date:row.birth_date,phone,referral:row.referral,
+    bank:row.bank,account,account_holder:row.account_holder,bank_verified:row.bank_verified,
+    organization_name:row.organization_name,agent_username:row.agent_username,sub_hq_name:row.sub_hq_name
+   }},{headers:{"Cache-Control":"no-store, private","Pragma":"no-cache"}});
+  }
   const filter=new URL(req.url).searchParams.get("status")||"PENDING";
   if(!["PENDING","APPROVED","REJECTED","ALL"].includes(filter))return fail("INVALID_STATUS",400);
   const search=(new URL(req.url).searchParams.get("q")||"").trim().slice(0,60);
