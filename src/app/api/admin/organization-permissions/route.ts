@@ -5,7 +5,14 @@ export async function PATCH(req:Request){const u=await currentUser();if(!u?.id)r
 if(!/^[0-9a-f-]{36}$/i.test(subject)||!PERMISSIONS.includes(key)||typeof active!=="boolean"||typeof delegate!=="boolean"||reason.length<5||reason.length>300||(!active&&delegate))return fail("INVALID_INPUT");
 const db=database(),c=await db.connect();try{await c.query("BEGIN");await c.query("SELECT pg_advisory_xact_lock(hashtext($1))",[subject+key]);const org=(await c.query("SELECT id,parent_id,type FROM km_organizations WHERE id=$1 FOR UPDATE",[subject])).rows[0];if(!org||org.type==="HQ"){await c.query("ROLLBACK");return fail("NOT_ALLOWED",403)}
 if(a.role!=="ADMIN"){if(a.role!=="SUB_HQ"||a.org!==org.parent_id||org.type!=="AGENT"||!(await permitted(a,"PERMISSION_DELEGATE"))){await c.query("ROLLBACK");return fail("OUT_OF_SCOPE",403)}const parent=(await grantsFor(a.org!)).find(x=>x.key===key);if(!parent?.canDelegate){await c.query("ROLLBACK");return fail("CANNOT_DELEGATE",403)}}
-if(org.type==="AGENT"&&active){const parent=(await c.query("SELECT type FROM km_organizations WHERE id=$1",[org.parent_id])).rows[0];if(parent?.type==="SUB_HQ"){const inherited=(await grantsFor(org.parent_id)).find(x=>x.key===key);if(!inherited?.canDelegate){await c.query("ROLLBACK");return fail("PARENT_CANNOT_DELEGATE",403)}}}
+if(org.type==="AGENT"&&active){const parent=(await c.query("SELECT id,type,status FROM km_organizations WHERE id=$1",[org.parent_id])).rows[0];if(parent?.type==="SUB_HQ"){const inherited=(await grantsFor(org.parent_id)).find(x=>x.key===key);if(!inherited?.canDelegate){
+ // HQ may grant a requested event-stock permission to a specific agent without granting unrelated permissions.
+ if(a.role!=="ADMIN"||key!=="STOCK_EVENT_GRANT"||parent.status!=="ACTIVE"){await c.query("ROLLBACK");return fail("PARENT_CANNOT_DELEGATE",403)}
+ const beforeParent=(await c.query("SELECT granted_status,can_delegate FROM km_permission_grants WHERE subject_id=$1 AND permission_key=$2",[parent.id,key])).rows[0]||null;
+ await c.query("INSERT INTO km_org_permissions(key,allowed_roles,delegable,risk_level) VALUES($1,ARRAY['SUB_HQ','AGENT']::text[],TRUE,'MEDIUM') ON CONFLICT(key) DO NOTHING",[key]);
+ await c.query("INSERT INTO km_permission_grants(subject_id,permission_key,granted_by,granted_status,can_delegate) VALUES($1,$2,$3,'ACTIVE',TRUE) ON CONFLICT(subject_id,permission_key) DO UPDATE SET granted_status='ACTIVE',can_delegate=TRUE,granted_by=EXCLUDED.granted_by,updated_at=NOW()",[parent.id,key,a.id]);
+ await c.query("INSERT INTO km_permission_change_logs(actor_id,subject_id,permission_key,old_value,new_value,reason) VALUES($1,$2,$3,$4::jsonb,$5::jsonb,$6)",[a.id,parent.id,key,JSON.stringify(beforeParent),JSON.stringify({active:true,canDelegate:true}),"본사 직속 영업자 주식 이벤트 지급 권한 부여에 따른 상위 위임 연결"]);
+ }}}
 
 if(org.type==="AGENT"&&(!AGENT_PERMISSIONS.has(key)||delegate)){await c.query("ROLLBACK");return fail("ROLE_RESTRICTED",403)}
 await c.query("INSERT INTO km_org_permissions(key,allowed_roles,delegable,risk_level) VALUES($1,ARRAY['SUB_HQ','AGENT']::text[],TRUE,'MEDIUM') ON CONFLICT(key) DO NOTHING",[key]);
