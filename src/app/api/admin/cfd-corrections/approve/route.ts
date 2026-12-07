@@ -1,3 +1,4 @@
+import {cfdDurationMs} from "@/lib/cfd-duration";
 import {ensureCFDCorrectionSchema} from "@/lib/cfd-correction-schema";
 import {NextResponse} from "next/server";
 import {randomUUID} from "node:crypto";
@@ -33,7 +34,7 @@ try{
  let verifiedIncident:{id:string;kind:string}|null=null;
  if(existing.requested_result==="VOID"){
   await ensureIncidentSchema();
-  const incident=await database().query("SELECT id,kind FROM km_cfd_verified_incidents WHERE symbol=$1 AND reviewed_at IS NOT NULL AND reviewed_by<>$2 AND $3::timestamptz BETWEEN start_at AND end_at AND $4::timestamptz BETWEEN start_at AND end_at ORDER BY reviewed_at DESC LIMIT 1",[existing.symbol,u.id,new Date(new Date(existing.expires_at).getTime()-Number(existing.duration_minutes||3)*60000),new Date(existing.expires_at)]);
+  const incident=await database().query("SELECT id,kind FROM km_cfd_verified_incidents WHERE symbol=$1 AND reviewed_at IS NOT NULL AND reviewed_by<>$2 AND $3::timestamptz BETWEEN start_at AND end_at AND $4::timestamptz BETWEEN start_at AND end_at ORDER BY reviewed_at DESC LIMIT 1",[existing.symbol,u.id,new Date(new Date(existing.expires_at).getTime()-cfdDurationMs(Number(existing.duration_minutes||3))),new Date(existing.expires_at)]);
   verifiedIncident=incident.rows[0]||null;
   if(!verifiedIncident)return response("VOID_REQUIRES_INDEPENDENTLY_VERIFIED_INCIDENT",409);
   verified={result:"VOID",payout:Number(existing.amount_krw),exit:Number(existing.exit_price||existing.entry_price),source:"VERIFIED_INCIDENT:"+verifiedIncident.id,verifiedAt:new Date().toISOString(),expiry:new Date(existing.expires_at).toISOString()};
@@ -54,7 +55,7 @@ try{
  if(r.requested_result!==existing.requested_result||Number(r.original_payout_krw||0)!==oldPayout||String(r.original_result)!==String(existing.result)){await c.query("ROLLBACK");return response("REQUEST_CHANGED_REVERIFY_REQUIRED",409)}
  const o=(await c.query("SELECT * FROM km_cfd_orders WHERE id=$1 FOR UPDATE",[r.order_id])).rows[0];
  if(r.requested_result==="VOID"){
-  const incident=await c.query("SELECT id FROM km_cfd_verified_incidents WHERE id=$1 AND reviewed_at IS NOT NULL AND reviewed_by<>$2 AND symbol=$3 AND $4::timestamptz BETWEEN start_at AND end_at AND $5::timestamptz BETWEEN start_at AND end_at FOR SHARE",[verifiedIncident?.id,u.id,o?.symbol,new Date(new Date(o?.expires_at).getTime()-Number(o?.duration_minutes||3)*60000),o?.expires_at]);
+  const incident=await c.query("SELECT id FROM km_cfd_verified_incidents WHERE id=$1 AND reviewed_at IS NOT NULL AND reviewed_by<>$2 AND symbol=$3 AND $4::timestamptz BETWEEN start_at AND end_at AND $5::timestamptz BETWEEN start_at AND end_at FOR SHARE",[verifiedIncident?.id,u.id,o?.symbol,new Date(new Date(o?.expires_at).getTime()-cfdDurationMs(Number(o?.duration_minutes||3))),o?.expires_at]);
   if(!incident.rowCount){await c.query("ROLLBACK");return response("INCIDENT_CHANGED",409)}
  }
  if(!o||o.status!=="SETTLED"||String(o.result)!==String(existing.result)||Number(o.payout_krw||0)!==oldPayout||Number(o.entry_price)!==Number(existing.entry_price)||Number(o.exit_price)!==Number(existing.exit_price)){
