@@ -7,7 +7,7 @@ import {ensureStockEventSchema} from "@/lib/stock-event";
 export const dynamic="force-dynamic";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fail=(error:string,status=400)=>NextResponse.json({error},{status});
-async function headquarters(){const u=await currentUser();if(!u?.id||!(await isAdmin(u.id)))return null;const role=await database().query("SELECT role FROM km_admin_roles WHERE user_id=$1",[u.id]);return role.rows[0]?.role==="SUPER_ADMIN"?u:null}
+async function headquarters(){const u=await currentUser();if(!u?.id||!(await isAdmin(u.id)))return null;const role=await database().query("SELECT role FROM km_admin_roles WHERE user_id=$1",[u.id]);return role.rows[0]?.role==="SUPER_ADMIN"?{...u,id:u.id}:null}
 function validOrigin(req:Request){const origin=req.headers.get("origin"),host=(req.headers.get("x-forwarded-host")||req.headers.get("host")||new URL(req.url).host).split(",")[0].trim();try{return !!origin&&new URL(origin).host===host}catch{return false}}
 export async function GET(req:Request){
  const admin=await headquarters().catch(()=>null);if(!admin)return fail("HEADQUARTERS_ONLY",403);
@@ -55,6 +55,6 @@ export async function POST(req:Request){
    AND NOT EXISTS(SELECT 1 FROM km_organization_members m WHERE m.user_id=u.id AND m.status='ACTIVE')`,[memberId])).rows[0];
   if(!candidate)return fail("MEMBER_NOT_FOUND_OR_STAFF",404);
   if(candidate.approval&&candidate.approval!=="APPROVED")return fail("MEMBER_NOT_APPROVED",409);
-  return executeStockOrder(tradeRequest,memberId,{adminId:admin.id!,reason});
+  return executeStockOrder(tradeRequest,memberId,{adminId:admin.id,reason});
  }catch(e){console.error("ADMIN_STOCK_EXECUTION_FAILED",e instanceof Error?e.message:String(e));return fail("ADMIN_STOCK_EXECUTION_UNAVAILABLE",503)}
 }
