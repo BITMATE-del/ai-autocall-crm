@@ -10,16 +10,16 @@ export async function GET(req:Request){
  const url=new URL(req.url),kind=url.searchParams.get("kind")==="STOCK"?"STOCK":"CFD",q=(url.searchParams.get("q")||"").slice(0,100);
  try{
  const c=database();
- const rows=kind==="CFD"?await c.query(`SELECT o.id,o.user_id,u.username,u.email,o.symbol,o.amount_krw AS amount,o.status,
+ const rows=kind==="CFD"?await c.query(`SELECT o.id,o.user_id,u.username,u.email,o.symbol,o.amount_krw AS amount,o.status,mp.legal_name,
  (SELECT SUM(delta_krw)::bigint FROM km_krw_ledger WHERE order_id=o.id AND kind='CFD_STAKE') AS stake_delta,
  (SELECT COUNT(*)::int FROM km_krw_ledger WHERE order_id=o.id AND kind='CFD_STAKE') AS stake_count,
  (SELECT requested_amount_krw FROM km_cfd_order_input_records WHERE order_id=o.id) AS original_requested
- FROM km_cfd_orders o JOIN km_users u ON u.id=o.user_id WHERE o.status='ACTIVE'
- AND ($1='' OR u.email ILIKE '%'||$1||'%' OR u.username ILIKE '%'||$1||'%' OR u.id::text ILIKE '%'||$1||'%' OR o.id::text ILIKE '%'||$1||'%' OR o.symbol ILIKE '%'||$1||'%')
- ORDER BY o.created_at DESC LIMIT 100`,[q]):await c.query(`SELECT p.user_id,p.symbol,p.qty,p.cost_krw AS amount,u.username,u.email,
+ FROM km_cfd_orders o JOIN km_users u ON u.id=o.user_id LEFT JOIN km_member_profiles mp ON mp.user_id=u.id WHERE o.status='ACTIVE'
+ AND ($1='' OR u.email ILIKE '%'||$1||'%' OR u.username ILIKE '%'||$1||'%' OR mp.legal_name ILIKE '%'||$1||'%' OR u.id::text ILIKE '%'||$1||'%' OR o.id::text ILIKE '%'||$1||'%' OR o.symbol ILIKE '%'||$1||'%')
+ ORDER BY o.created_at DESC LIMIT 100`,[q]):await c.query(`SELECT p.user_id,p.symbol,p.qty,p.cost_krw AS amount,u.username,u.email,mp.legal_name,
  (SELECT COUNT(*)::int FROM km_stock_internal_orders z WHERE z.user_id=p.user_id AND z.symbol=p.symbol AND z.side='BUY') AS buy_count
- FROM km_stock_positions p JOIN km_users u ON u.id=p.user_id WHERE p.qty>0
- AND ($1='' OR u.email ILIKE '%'||$1||'%' OR u.username ILIKE '%'||$1||'%' OR u.id::text ILIKE '%'||$1||'%' OR p.symbol ILIKE '%'||$1||'%')
+ FROM km_stock_positions p JOIN km_users u ON u.id=p.user_id LEFT JOIN km_member_profiles mp ON mp.user_id=u.id WHERE p.qty>0
+ AND ($1='' OR u.email ILIKE '%'||$1||'%' OR u.username ILIKE '%'||$1||'%' OR mp.legal_name ILIKE '%'||$1||'%' OR u.id::text ILIKE '%'||$1||'%' OR p.symbol ILIKE '%'||$1||'%')
  ORDER BY u.username,p.symbol LIMIT 100`,[q]);
  return NextResponse.json({rows:rows.rows.map(r=>({...r,id:r.id||r.user_id+":"+r.symbol,status:r.status||"HELD",correctionAllowed:kind==="CFD"&&r.original_requested!=null&&Number(r.original_requested)!==Number(r.amount)&&Number(r.stake_delta)===-Number(r.amount)&&r.stake_count===1})),kind},{headers:{"Cache-Control":"no-store"}});
  }catch(e){console.error("PURCHASE_CORRECTION_LIST_ERROR",e);return err("CORRECTION_LIST_UNAVAILABLE",503)}
