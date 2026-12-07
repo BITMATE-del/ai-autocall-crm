@@ -65,3 +65,7 @@
 .ct .cfdOrderActions .submitUp:not(:disabled){background:#3468ba}
 .ct .cfdOrderActions .submitDown:not(:disabled){background:#c34b63}
 @media(max-width:440px){.ct .cfdOrderActions{gap:8px}.ct .cfdOrderActions .submit{height:50px;padding:0 5px;font-size:13px;letter-spacing:-.35px}}
+
+/* Four duration choices without four cramped horizontal columns */
+.ct .choice.cfdDurations{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ct .choice.cfdDurations button.time{width:100%;min-width:0;min-height:43px;justify-content:center;white-space:nowrap}
