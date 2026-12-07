@@ -1,3 +1,4 @@
+import {ensureCFDCorrectionSchema} from "@/lib/cfd-correction-schema";
 import {NextResponse} from "next/server";
 import {randomUUID} from "node:crypto";
 import {currentUser,database,isAdmin} from "@/lib/auth";
@@ -20,8 +21,8 @@ if(!uuid.test(requestId)||(!b.dryRun&&(reason.length<10||reason.length>2000)))re
 if(!b.dryRun&&!enable())return response("APPROVAL_DISABLED_UNTIL_VERIFIED_TESTS",503);
 if(!b.dryRun){const smoke=await runCFDCorrectionSmoke();if(!smoke.ok){console.error("CFD_CORRECTION_SMOKE_FAILED",smoke);return response("CORRECTION_DB_SMOKE_FAILED",503)}}
 try{
- // Approval can be called directly: initialize schema independently of the listing page.
- await database().query("ALTER TABLE km_cfd_correction_requests ADD COLUMN IF NOT EXISTS verified_price NUMERIC(24,10), ADD COLUMN IF NOT EXISTS verified_source TEXT, ADD COLUMN IF NOT EXISTS adjustment_krw BIGINT");
+ // Approval may be called directly without opening the correction list.
+ await ensureCFDCorrectionSchema();
  const preview=await database().query(`SELECT r.id,r.order_id,r.requested_by,r.requested_result,r.status,o.id AS order_uuid,o.symbol,o.direction,o.amount_krw,o.entry_price,o.exit_price,o.result,o.payout_krw,o.status AS order_status,o.duration_minutes,o.expires_at FROM km_cfd_correction_requests r JOIN km_cfd_orders o ON o.id=r.order_id WHERE r.id=$1`,[requestId]);
  const existing=preview.rows[0];if(!existing)return response("REQUEST_NOT_FOUND",404);
  if(existing.status!=="PENDING")return response("REQUEST_NOT_PENDING",409);
