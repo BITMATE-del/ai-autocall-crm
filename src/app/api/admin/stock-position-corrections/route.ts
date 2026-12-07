@@ -11,10 +11,10 @@ export async function GET(req:Request){
  const u=await headquarters().catch(()=>null);if(!u)return fail("HEADQUARTERS_ONLY",403);
  const q=(new URL(req.url).searchParams.get("q")||"").slice(0,100);
  try{
- const r=await database().query(`SELECT p.user_id,p.symbol,p.qty,p.cost_krw AS amount,u.username,u.email
- FROM km_stock_positions p JOIN km_users u ON u.id=p.user_id
+ const r=await database().query(`SELECT p.user_id,p.symbol,p.qty,p.cost_krw AS amount,u.username,u.email,mp.legal_name
+ FROM km_stock_positions p JOIN km_users u ON u.id=p.user_id LEFT JOIN km_member_profiles mp ON mp.user_id=u.id
  WHERE p.qty>0 AND p.symbol ~ '^[0-9]{6}$'
- AND ($1='' OR u.email ILIKE '%'||$1||'%' OR u.username ILIKE '%'||$1||'%' OR u.id::text ILIKE '%'||$1||'%' OR p.symbol ILIKE '%'||$1||'%')
+ AND ($1='' OR u.email ILIKE '%'||$1||'%' OR u.username ILIKE '%'||$1||'%' OR mp.legal_name ILIKE '%'||$1||'%' OR u.id::text ILIKE '%'||$1||'%' OR p.symbol ILIKE '%'||$1||'%')
  ORDER BY u.username,p.symbol LIMIT 100`,[q]);
  return NextResponse.json({kind:"STOCK",rows:r.rows.map(x=>({...x,id:x.user_id+":"+x.symbol,status:"HELD"}))},{headers:{"Cache-Control":"no-store"}})
  }catch(e){console.error("STOCK_HOLDINGS_LIST_FAILED",e);return fail("STOCK_HOLDINGS_UNAVAILABLE",503)}
