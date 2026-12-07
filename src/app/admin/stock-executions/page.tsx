@@ -8,12 +8,13 @@ const field={border:"1px solid #cbd5e1",borderRadius:8,padding:"11px 13px",width
 const button={padding:"10px 16px",border:"1px solid #a5b9d8",borderRadius:8,background:"#fff",color:"#1e477a",fontWeight:700,cursor:"pointer"};
 const money=(n:number|string)=>Number(n||0).toLocaleString("ko-KR");
 const when=(x:string)=>new Date(x).toLocaleString("ko-KR",{timeZone:"Asia/Seoul"});
-export default function StockExecutions(){
+export default function StockExecutions({scope="admin"}:{scope?:"admin"|"partner"}){
+ const api="/api/"+scope+"/stock-executions";
  const [search,setSearch]=useState(""),[symbol,setSymbol]=useState("005930"),[side,setSide]=useState<"BUY"|"SELL">("BUY"),[qty,setQty]=useState("1"),[reason,setReason]=useState(""),[target,setTarget]=useState<string|null>(null);
  const [data,setData]=useState<Result>({members:[],history:[],quote:null,quoteError:null,enabled:false}),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[requestId,setRequestId]=useState("");
  useEffect(()=>{setRequestId(crypto.randomUUID())},[]);
  async function load(q=search,code=symbol,signal?:AbortSignal){setLoading(true);try{
-  const r=await fetch("/api/admin/stock-executions?"+new URLSearchParams({q,symbol:code}),{cache:"no-store",signal});
+  const r=await fetch(api+"?"+new URLSearchParams({q,symbol:code}),{cache:"no-store",signal});
   const j=await r.json();if(!r.ok)throw Error(j.error||"회원 조회 실패");
   if(!signal?.aborted){setData(j);setError("")}
  }catch(e){if(!signal?.aborted)setError(e instanceof Error?e.message:"회원 조회 실패")}
@@ -33,7 +34,7 @@ export default function StockExecutions(){
   const action=side==="BUY"?"매수":"매도";
   if(!window.confirm(selected.username+" ("+(selected.legal_name||"실명 없음")+") 회원 계정에 "+symbol+" "+count+"주를 관리자 대행 "+action+" 주문하시겠습니까?\n예상 거래금액: "+money(estimated)+"원\n실제 체결 가격은 서버의 정상 시세로 확정되며 원화 잔액·보유 수량·주문 원장에 반영됩니다."))return;
   setBusy(true);setError("");setNotice("");
-  try{const r=await fetch("/api/admin/stock-executions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({userId:selected.id,symbol,side,qty:String(count),reason:reason.trim(),clientOrderId:requestId})});
+  try{const r=await fetch(api,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({userId:selected.id,symbol,side,qty:String(count),reason:reason.trim(),clientOrderId:requestId})});
    const j=await r.json();if(!r.ok)throw Error(j.message||j.error||"주문 체결에 실패했습니다.");
    setNotice(j.alreadyProcessed?"이미 처리된 동일 주문입니다. 추가 체결하지 않았습니다.":action+" 체결 완료 · "+symbol+" "+count+"주 · 체결가 "+money(j.priceKrw)+"원 · 거래금액 "+money(j.grossKrw)+"원");
    setRequestId(crypto.randomUUID());setReason("");await load(search,symbol);
@@ -42,7 +43,7 @@ export default function StockExecutions(){
  }
  const available=selected?Math.max(0,Number(selected.holding?.qty||0)-Number(selected.holding?.locked_qty||0)):0;
  return <main style={{padding:"clamp(14px,3vw,26px)",background:"#f4f6fa",borderRadius:14,color:"#172338",display:"grid",gap:18}}>
-  <div><h1 style={{fontSize:24,fontWeight:800,marginBottom:6}}>회원 주식 매수·매도</h1><p style={{fontSize:13,color:"#607188",lineHeight:1.7}}>본사 관리자 전용 · 회원 계정에 국내주식 매수·매도를 대행합니다. 실제 외부 거래소 주문은 발생하지 않으며, 회원과 동일한 내부 체결 및 잔액·보유 수량 정산 규칙을 적용합니다.</p></div>
+  <div><h1 style={{fontSize:24,fontWeight:800,marginBottom:6}}>회원 주식 매수·매도</h1><p style={{fontSize:13,color:"#607188",lineHeight:1.7}}>{scope==="admin"?"본사 관리자 전용":"부본사·영업자 전용 · 담당 회원에 한해 권한 부여 시 이용"} · 회원 계정에 국내주식 매수·매도를 대행합니다. 실제 외부 거래소 주문은 발생하지 않으며, 회원과 동일한 내부 체결 및 잔액·보유 수량 정산 규칙을 적용합니다.</p></div>
   {error&&<div role="alert" style={{background:"#fff1f2",color:"#ad1d37",padding:12,borderRadius:9,overflowWrap:"anywhere"}}>{error}</div>}
   {notice&&<div role="status" style={{background:"#ecfdf5",color:"#166534",padding:12,borderRadius:9}}>{notice}</div>}
   <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,300px),1fr))",gap:16}}>
