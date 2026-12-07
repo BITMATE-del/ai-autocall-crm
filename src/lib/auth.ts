@@ -35,6 +35,7 @@ export async function throttle(scope:string,identifier:string,limit:number,windo
 
 /** Non-mutating failure quota lookup. Successful requests never consume an attempt. */
 export async function throttleStatus(scope:string,identifier:string,limit:number){
+ await database().query("CREATE TABLE IF NOT EXISTS km_auth_rate_limits(key_hash TEXT PRIMARY KEY,attempts INTEGER NOT NULL DEFAULT 0,reset_at TIMESTAMPTZ NOT NULL)");
  const digest=createHash("sha256").update(scope+":"+identifier).digest("hex");
  const result=await database().query("SELECT attempts,EXTRACT(EPOCH FROM reset_at-NOW()) AS wait FROM km_auth_rate_limits WHERE key_hash=$1",[digest]);
  const x=result.rows[0];const wait=x?Number(x.wait):0;
