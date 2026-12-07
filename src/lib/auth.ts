@@ -33,6 +33,14 @@ export async function throttle(scope:string,identifier:string,limit:number,windo
  return {allowed:Number(result.rows[0].attempts)<=limit,retryAfter:Math.max(1,Math.ceil(Number(result.rows[0].wait)))};
 }
 
+/** Non-mutating failure quota lookup. Successful requests never consume an attempt. */
+export async function throttleStatus(scope:string,identifier:string,limit:number){
+ const digest=createHash("sha256").update(scope+":"+identifier).digest("hex");
+ const result=await database().query("SELECT attempts,EXTRACT(EPOCH FROM reset_at-NOW()) AS wait FROM km_auth_rate_limits WHERE key_hash=$1",[digest]);
+ const x=result.rows[0];const wait=x?Number(x.wait):0;
+ return {allowed:!x||wait<=0||Number(x.attempts)<limit,retryAfter:Math.max(1,Math.ceil(wait))};
+}
+
 /** Clear successful logins from the distributed failure counter. */
 export async function clearThrottle(scope:string,identifier:string){
  const digest=createHash("sha256").update(scope+":"+identifier).digest("hex");
