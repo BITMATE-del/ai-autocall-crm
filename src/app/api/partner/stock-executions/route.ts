@@ -26,6 +26,7 @@ export async function GET(req:Request){
     AND ($1='' OR u.username ILIKE '%'||$1||'%' OR p.legal_name ILIKE '%'||$1||'%' OR u.id::text=$1)
     ORDER BY u.created_at DESC LIMIT 70`,[search,admin.actor.role,admin.id,admin.actor.org]),
    database().query(`SELECT o.id,o.user_id,u.username,p.legal_name,o.symbol,o.side,o.qty,o.price_krw,o.gross_krw,o.created_at,
+    a.specified_price_krw,a.specified_fill_at,COALESCE(a.specified_fill_at,o.created_at) AS displayed_fill_at,
     a.reason,a.admin_id,au.username AS admin_username
     FROM km_admin_stock_orders a JOIN km_stock_internal_orders o ON o.id=a.order_id
     JOIN km_users u ON u.id=a.user_id LEFT JOIN km_member_profiles p ON p.user_id=u.id
@@ -48,6 +49,9 @@ export async function POST(req:Request){
  const tradeRequest=req.clone();
  const b=await req.json().catch(()=>null);
  const memberId=String(b?.userId||""),reason=String(b?.reason||"").trim();
+ const chosenPrice=b?.manualPriceKrw,chosenTime=b?.manualFillAt;
+ if(chosenPrice!==undefined&&(typeof chosenPrice!=="number"||!Number.isSafeInteger(chosenPrice)||chosenPrice<1||chosenPrice>10000000))return fail("INVALID_MANUAL_PRICE");
+ if(chosenTime!==undefined&&(typeof chosenTime!=="string"||!/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/.test(chosenTime)||!Number.isFinite(Date.parse(chosenTime))||new Date(chosenTime).toISOString()!==chosenTime||Date.parse(chosenTime)<Date.UTC(2020,0,1)||Date.parse(chosenTime)>Date.now()+60000))return fail("INVALID_MANUAL_FILL_TIME");
  if(!uuid.test(memberId)||!uuid.test(String(b?.clientOrderId||""))||!/^\d{6}$/.test(String(b?.symbol||""))||!["BUY","SELL"].includes(b?.side)||!/^[1-9]\d{0,5}$/.test(String(b?.qty||""))||reason.length<10||reason.length>500||memberId===admin.id)return fail("INVALID_REQUEST",400);
  try{
   await ensureSignupApprovalSchema();
