@@ -33,7 +33,7 @@ export async function GET(req:Request){
   const positions=ids.length&&/^\d{6}$/.test(symbol)?await database().query(`SELECT p.user_id,p.qty,p.cost_krw,
    COALESCE((SELECT SUM(g.available_qty) FROM km_stock_event_grants g WHERE g.user_id=p.user_id AND g.symbol=p.symbol AND g.available_qty>0 AND g.granted_at+g.lockup_days*INTERVAL '1 day'>NOW()),0)::bigint AS locked_qty
    FROM km_stock_positions p WHERE p.user_id=ANY($1::uuid[]) AND p.symbol=$2`,[ids,symbol]):{rows:[]};
-  const holdings=new Map(positions.rows.map((x:{user_id:string})=>[x.user_id,x]));
+  const holdings=new Map<string,{user_id:string;qty:string;cost_krw:string;locked_qty:string}>(positions.rows.map((x:{user_id:string;qty:string;cost_krw:string;locked_qty:string})=>[x.user_id,x] as const));
   let quote:null|{price:number;asOf:string;marketStatus:string;provider:string}=null;
   let quoteError:null|string=null;
   if(/^\d{6}$/.test(symbol)){try{const q=await getKrStockQuote(symbol,false);quote={price:q.price,asOf:q.asOf,marketStatus:q.marketStatus,provider:q.provider}}catch(e){quoteError=e instanceof Error?e.message:"QUOTE_UNAVAILABLE"}}
