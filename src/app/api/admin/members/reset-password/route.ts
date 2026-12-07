@@ -1,7 +1,7 @@
 import {NextRequest,NextResponse} from "next/server";
 import {randomBytes,randomUUID} from "node:crypto";
 import bcrypt from "bcryptjs";
-import {currentUser,database,isAdmin} from "@/lib/auth";
+import {currentUser,database,isAdmin,clearThrottle} from "@/lib/auth";
 export const dynamic="force-dynamic";
 export async function POST(req:NextRequest){
  const admin=await currentUser();
@@ -29,6 +29,7 @@ export async function POST(req:NextRequest){
   await c.query("CREATE TABLE IF NOT EXISTS km_admin_member_audit(id UUID PRIMARY KEY,admin_id UUID NOT NULL REFERENCES km_users(id),member_id UUID NOT NULL REFERENCES km_users(id),action TEXT NOT NULL,detail JSONB NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
   await c.query("INSERT INTO km_admin_member_audit(id,admin_id,member_id,action,detail) VALUES($1,$2,$3,'PASSWORD_RESET',$4::jsonb)",[randomUUID(),admin.id,id,JSON.stringify({method:chosenPassword===undefined?"ADMIN_RANDOM_TEMP_PASSWORD":"ADMIN_CHOSEN_NEW_PASSWORD",member:target.rows[0].username})]);
   await c.query("COMMIT");
+  await clearThrottle("login-fail-v2",target.rows[0].username.toLowerCase()).catch(()=>{});
   return NextResponse.json({ok:true,temporaryPassword:password},{headers:{"Cache-Control":"no-store","Pragma":"no-cache"}});
  }catch(e){await c.query("ROLLBACK");console.error("ADMIN_PASSWORD_RESET_FAILED",e instanceof Error?e.message:String(e));return NextResponse.json({error:"RESET_FAILED"},{status:503})}finally{c.release()}
 }
