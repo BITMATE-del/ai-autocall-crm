@@ -55,6 +55,6 @@ export async function POST(req:Request){
    AND NOT EXISTS(SELECT 1 FROM km_organization_members m WHERE m.user_id=u.id AND m.status='ACTIVE')`,[memberId])).rows[0];
   if(!candidate)return fail("MEMBER_NOT_FOUND_OR_STAFF",404);
   if(candidate.approval&&candidate.approval!=="APPROVED")return fail("MEMBER_NOT_APPROVED",409);
-  return executeStockOrder(tradeRequest,memberId,{adminId:admin.id,reason});
+  return executeStockOrder(tradeRequest,memberId,{adminId:admin.id!,reason});
  }catch(e){console.error("ADMIN_STOCK_EXECUTION_FAILED",e instanceof Error?e.message:String(e));return fail("ADMIN_STOCK_EXECUTION_UNAVAILABLE",503)}
 }
