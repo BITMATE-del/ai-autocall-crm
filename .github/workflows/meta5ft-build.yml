@@ -1,0 +1,19 @@
+name: META5FT build verification
+on:
+  push:
+    branches: [meta5ft-isolated]
+  workflow_dispatch:
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Run regression and compile
+        run: npm run build
