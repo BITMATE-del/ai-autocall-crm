@@ -6,6 +6,16 @@ export const metalSymbol=(symbol:string)=>mapping[symbol]||null;
 const feedCache=new Map<string,{until:number;value:unknown}>();
 const pendingFeed=new Map<string,Promise<any>>();
 let rateLimitedUntil=0;
+// Reserve provider capacity for other operations. At most 30 uncached
+// upstream requests/minute per active web instance; one instance is deployed.
+let budgetWindow=Math.floor(Date.now()/60000),budgetUsed=0;
+const MAX_UPSTREAM_REQUESTS_PER_MINUTE=30;
+function claimBudget(){
+ const window=Math.floor(Date.now()/60000);
+ if(window!==budgetWindow){budgetWindow=window;budgetUsed=0}
+ if(budgetUsed>=MAX_UPSTREAM_REQUESTS_PER_MINUTE)throw Error("FEED_BUDGET_EXHAUSTED");
+ budgetUsed++;
+}
 async function data(path:string,params:Record<string,string>){
  const key=process.env.TWELVE_DATA_API_KEY;
  if(!key)throw Error("FEED_NOT_CONFIGURED");
@@ -16,6 +26,7 @@ async function data(path:string,params:Record<string,string>){
  const pending=pendingFeed.get(cacheKey);
  if(pending)return pending;
  const request=(async()=>{
+  claimBudget();
   const url=new URL("https://api.twelvedata.com/"+path);
   for(const [k,v] of Object.entries(params))url.searchParams.set(k,v);
   const response=await fetch(url,{headers:{"Authorization":"apikey "+key},cache:"no-store",signal:AbortSignal.timeout(7000)});
