@@ -8,13 +8,35 @@ const field={border:"1px solid #cbd5e1",borderRadius:8,padding:"11px 13px",width
 const button={padding:"10px 16px",border:"1px solid #a5b9d8",borderRadius:8,background:"#fff",color:"#1e477a",fontWeight:700,cursor:"pointer"};
 const money=(n:number|string)=>Number(n||0).toLocaleString("ko-KR");
 const when=(x:string)=>new Date(x).toLocaleString("ko-KR",{timeZone:"Asia/Seoul"});
+type QuantityMode="SHARES"|"PERCENT"|"AMOUNT";
+type OrderPlan={member:Member;qty:number;gross:number;price:number;error?:string};
+function calculatePlan(member:Member,side:"BUY"|"SELL",mode:QuantityMode,input:string,price:number):OrderPlan{
+ const sellable=Math.max(0,Number(member.holding?.qty||0)-Number(member.holding?.locked_qty||0));
+ const balance=Math.max(0,Number(member.balance||0));
+ const n=Number(input);
+ let qty=0;
+ if(!(Number.isFinite(price)&&price>0&&Number.isSafeInteger(price)))return {member,qty:0,gross:0,price,error:"유효한 체결 단가가 없습니다."};
+ if(mode==="SHARES")qty=n;
+ else if(mode==="PERCENT")qty=side==="BUY"?Math.floor((balance*n/100)/price):Math.floor(sellable*n/100);
+ else qty=Math.floor(n/price);
+ const gross=qty*price;
+ let error="";
+ if(!Number.isSafeInteger(n)||n<=0||(mode==="PERCENT"&&n>100))error="입력값을 확인해 주세요.";
+ else if(!Number.isSafeInteger(qty)||qty<1)error="최소 1주 이상 체결 가능한 금액·비중이 필요합니다.";
+ else if(qty>999999)error="회원별 최대 999,999주를 초과했습니다.";
+ else if(!Number.isSafeInteger(gross)||gross>10000000000)error="회원별 거래금액은 최대 100억원입니다.";
+ else if(side==="BUY"&&gross>balance)error="회원 원화 잔액 부족";
+ else if(side==="SELL"&&qty>sellable)error="회원 매도 가능 수량 부족";
+ return {member,qty,gross,price,...(error?{error}:{})};
+}
 export default function StockExecutions({scope="admin"}:{scope?:"admin"|"partner"}){
  const api="/api/"+scope+"/stock-executions";
- const [search,setSearch]=useState(""),[symbol,setSymbol]=useState("005930"),[side,setSide]=useState<"BUY"|"SELL">("BUY"),[qty,setQty]=useState("1"),[reason,setReason]=useState(""),[selectedMembers,setSelectedMembers]=useState<Member[]>([]);
+ const [search,setSearch]=useState(""),[symbol,setSymbol]=useState("005930"),[side,setSide]=useState<"BUY"|"SELL">("BUY"),[qty,setQty]=useState("1"),[quantityMode,setQuantityMode]=useState<QuantityMode>("SHARES"),[percent,setPercent]=useState("10"),[amountKrw,setAmountKrw]=useState("100000"),[reason,setReason]=useState(""),[selectedMembers,setSelectedMembers]=useState<Member[]>([]);
  const [priceMode,setPriceMode]=useState<"QUOTE"|"CUSTOM">("QUOTE"),[manualPrice,setManualPrice]=useState(""),[timeMode,setTimeMode]=useState<"NOW"|"CUSTOM">("NOW"),[manualTime,setManualTime]=useState("");
  const [data,setData]=useState<Result>({members:[],history:[],quote:null,quoteError:null,enabled:false}),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [outcomes,setOutcomes]=useState<{id:string;name:string;ok:boolean;detail:string}[]>([]);
  const orderIds=useRef<Record<string,string>>({});
+ const pendingPlans=useRef<Record<string,{clientOrderId:string;qty:number}>>({});
  async function load(q=search,code=symbol,signal?:AbortSignal){setLoading(true);try{
   const r=await fetch(api+"?"+new URLSearchParams({q,symbol:code}),{cache:"no-store",signal});
   const j=await r.json();if(!r.ok)throw Error(j.error||"회원 조회 실패");
@@ -26,39 +48,40 @@ export default function StockExecutions({scope="admin"}:{scope?:"admin"|"partner
  function choose(member:Member){if(busy)return;setSelectedMembers(prev=>prev.some(m=>m.id===member.id)?prev.filter(m=>m.id!==member.id):prev.length>=50?prev:[...prev,member]);setNotice("");setError("");setOutcomes([])}
  function selectVisible(){if(busy)return;setSelectedMembers(prev=>{const known=new Set(prev.map(m=>m.id));return [...prev,...data.members.filter(m=>!known.has(m.id))].slice(0,50)});setOutcomes([])}
  function clearSelection(){if(busy)return;setSelectedMembers([]);orderIds.current={};setOutcomes([])}
- function orderChange(){setNotice("");setOutcomes([]);orderIds.current={}}
+ function orderChange(){setNotice("");setOutcomes([]);orderIds.current={};pendingPlans.current={}}
+ const effectivePrice=priceMode==="CUSTOM"?Number(manualPrice):Number(data.quote?.price||0);
+ const quantityInput=quantityMode==="SHARES"?qty:quantityMode==="PERCENT"?percent:amountKrw;
+ const plans=selectedMembers.map(m=>calculatePlan(m,side,quantityMode,quantityInput,effectivePrice));
  async function submit(){if(busy||selectedMembers.length===0)return;
-  const count=Number(qty);
-  if(!/^\\d{6}$/.test(symbol)||!Number.isSafeInteger(count)||count<1||count>999999){setError("종목코드 6자리와 수량을 확인해 주세요.");return}
+  if(!/^\\d{6}$/.test(symbol)){setError("종목코드 6자리를 입력해 주세요.");return}
   if(reason.trim().length<10||reason.trim().length>500){setError("실행 사유를 10~500자로 입력해 주세요.");return}
   if(!data.enabled){setError("내부 거래 기능이 비활성화되어 있습니다.");return}
-  if(priceMode==="QUOTE"&&(!data.quote||data.quote.marketStatus!=="REGULAR_SESSION")){setError("정상 시세·장 운영 여부가 확인되지 않아 시세 체결할 수 없습니다.");return}
+  if(priceMode==="QUOTE"&&(!data.quote||data.quote.marketStatus!=="REGULAR_SESSION")){setError("정규장 시세가 확인되지 않아 시세 체결할 수 없습니다.");return}
   const specified=Number(manualPrice);
   if(priceMode==="CUSTOM"&&(!/^\\d{1,8}$/.test(manualPrice)||!Number.isSafeInteger(specified)||specified<1||specified>10000000)){setError("지정 단가는 1~10,000,000원 정수로 입력해 주세요.");return}
+  if(!/^[1-9]\\d*$/.test(quantityInput)||(quantityMode==="PERCENT"&&Number(quantityInput)>100)||(quantityMode==="AMOUNT"&&Number(quantityInput)>10000000000)){setError("수량은 정수, 비중은 1~100%, 금액은 1원~100억원으로 입력해 주세요.");return}
   let selectedTime:string|null=null;
   if(timeMode==="CUSTOM"){const dt=new Date(manualTime);if(!manualTime||!Number.isFinite(dt.getTime())||dt.getTime()<Date.UTC(2020,0,1)||dt.getTime()>Date.now()+60000){setError("표시시각은 2020년 이후부터 현재까지 지정할 수 있습니다.");return}selectedTime=dt.toISOString()}
-  const estimated=count*(priceMode==="CUSTOM"?specified:data.quote!.price);
-  if(!Number.isSafeInteger(estimated)||estimated>10000000000){setError("회원별 거래금액은 최대 100억원이며 정수여야 합니다.");return}
-  const eligible:Member[]=[],skipped:{id:string;name:string;ok:boolean;detail:string}[]=[];
-  for(const m of selectedMembers){
-   const why=side==="BUY"&&Number(m.balance)<estimated?"원화 잔액 부족":side==="SELL"&&count>Math.max(0,Number(m.holding?.qty||0)-Number(m.holding?.locked_qty||0))?"매도 가능 수량 부족":null;
-   if(why)skipped.push({id:m.id,name:m.username,ok:false,detail:why});else eligible.push(m);
-  }
-  if(!eligible.length){setOutcomes(skipped);setError("체결 가능한 회원이 없습니다. 잔액과 보유수량을 확인해 주세요.");return}
+  const currentPlans=selectedMembers.map(m=>calculatePlan(m,side,quantityMode,quantityInput,effectivePrice));
+  const eligible=currentPlans.filter(p=>!p.error),skipped=currentPlans.filter(p=>p.error);
+  if(!eligible.length){setOutcomes(skipped.map(p=>({id:p.member.id,name:p.member.username,ok:false,detail:p.error||"체결 불가"})));setError("체결 가능한 회원이 없습니다. 금액·비중과 잔액·보유수량을 확인해 주세요.");return}
   const action=side==="BUY"?"매수":"매도";
-  if(!window.confirm("선택 "+selectedMembers.length+"명 중 "+eligible.length+"명에게 "+symbol+" "+count+"주씩 "+action+" 체결하시겠습니까?\\n회원별 예상 거래금액: "+money(estimated)+"원\\n체결 가능 금액은 회원별로 차감·정산됩니다.\\n제외 예정: "+skipped.length+"명\\n체결 단가: "+(priceMode==="CUSTOM"?"관리자 지정":"현재 기준 시세")+"\\n표시시각: "+(selectedTime?when(selectedTime):"실제 처리시각")+"\\n각 회원의 실제 체결 내역은 개별 기록됩니다."))return;
+  const preview=eligible.slice(0,12).map(p=>p.member.username+" : "+money(p.qty)+"주 / "+money(p.gross)+"원").join("\\n");
+  const note=quantityMode==="PERCENT"?percent+"% 비중":quantityMode==="AMOUNT"?money(amountKrw)+"원 기준":"수량 "+qty+"주";
+  if(!window.confirm("선택 "+selectedMembers.length+"명 중 "+eligible.length+"명 "+action+" 실행\\n방식: "+note+"\\n종목: "+symbol+"\\n체결 단가: "+(priceMode==="CUSTOM"?"관리자 지정":"참고 시세 (실제 주문 시 재확인)")+"\\n표시시각: "+(selectedTime?when(selectedTime):"실제 처리시각")+"\\n\\n회원별 계산 결과\\n"+preview+(eligible.length>12?"\\n외 "+(eligible.length-12)+"명":"")+"\\n\\n제외: "+skipped.length+"명\\n실제 잔액·보유수량은 회원별 서버에서 다시 확인합니다."))return;
   setBusy(true);setError("");setNotice("");setOutcomes([]);
-  const results=[...skipped];let next=0;
+  const results:{id:string;name:string;ok:boolean;detail:string}[]=skipped.map(p=>({id:p.member.id,name:p.member.username,ok:false,detail:p.error||"체결 불가"}));let next=0;
   const run=async()=>{while(next<eligible.length){
-   const m=eligible[next++];const clientOrderId=orderIds.current[m.id]||(orderIds.current[m.id]=crypto.randomUUID());
-   try{const r=await fetch(api,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({userId:m.id,symbol,side,qty:String(count),reason:reason.trim(),clientOrderId,...(priceMode==="CUSTOM"?{manualPriceKrw:specified}:{}),...(selectedTime?{manualFillAt:selectedTime}:{})})});
+   const p=eligible[next++],m=p.member;
+   const pending=pendingPlans.current[m.id]||(pendingPlans.current[m.id]={clientOrderId:crypto.randomUUID(),qty:p.qty});
+   try{const r=await fetch(api,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({userId:m.id,symbol,side,qty:String(pending.qty),reason:reason.trim(),clientOrderId:pending.clientOrderId,...(priceMode==="CUSTOM"?{manualPriceKrw:specified}:{}),...(selectedTime?{manualFillAt:selectedTime}:{})})});
     const j=await r.json();if(!r.ok)throw Error(j.message||j.error||"체결 실패");
-    results.push({id:m.id,name:m.username,ok:true,detail:j.alreadyProcessed?"기존 체결 확인 · 중복 체결 없음":action+" "+count+"주 · "+money(j.priceKrw)+"원"});
+    results.push({id:m.id,name:m.username,ok:true,detail:j.alreadyProcessed?"기존 체결 확인 · 중복 체결 없음":action+" "+pending.qty+"주 · "+money(j.priceKrw)+"원"});
    }catch(e){results.push({id:m.id,name:m.username,ok:false,detail:e instanceof Error?e.message:"체결 결과 확인 필요"})}
   }};
   try{await Promise.all(Array.from({length:Math.min(3,eligible.length)},()=>run()));
    const success=results.filter(x=>x.ok);setOutcomes(results);setSelectedMembers(prev=>prev.filter(m=>!success.some(s=>s.id===m.id)));
-   for(const s of success)delete orderIds.current[s.id];
+   for(const s of success){delete pendingPlans.current[s.id];delete orderIds.current[s.id]}
    setNotice("처리 완료 "+success.length+"명 · 미처리/확인 필요 "+(results.length-success.length)+"명. 실패 회원만 선택 상태로 남습니다.");
    await load(search,symbol);
   }finally{setBusy(false)}
@@ -88,14 +111,20 @@ export default function StockExecutions({scope="admin"}:{scope?:"admin"|"partner
     <h2 style={{fontSize:18,fontWeight:750}}>2. 주문 정보</h2>
     <div style={{display:"flex",gap:8}}>{(["BUY","SELL"] as const).map(x=><button type="button" key={x} onClick={()=>{setSide(x);orderChange()}} style={{...button,flex:1,background:side===x?(x==="BUY"?"#275ac1":"#b83246"):"#fff",color:side===x?"#fff":"#1f334e"}}>{x==="BUY"?"매수":"매도"}</button>)}</div>
     <label style={{fontSize:13,fontWeight:650}}>국내주식 종목코드<input style={{...field,marginTop:6}} inputMode="numeric" maxLength={6} value={symbol} onChange={e=>{setSymbol(e.target.value.replace(/\D/g,"").slice(0,6));clearSelection();orderChange()}} placeholder="예: 005930"/></label>
-    <label style={{fontSize:13,fontWeight:650}}>주문 수량 (주)<input style={{...field,marginTop:6}} inputMode="numeric" value={qty} onChange={e=>{setQty(e.target.value.replace(/\D/g,"").slice(0,6));orderChange()}}/></label>
+    <label style={{fontSize:13,fontWeight:650}}>주문 기준<select style={{...field,marginTop:6}} value={quantityMode} onChange={e=>{setQuantityMode(e.target.value as QuantityMode);orderChange()}}><option value="SHARES">수량 (주)</option><option value="PERCENT">비중 (%)</option><option value="AMOUNT">금액 (원)</option></select></label>
+    {quantityMode==="SHARES"&&<label style={{fontSize:13,fontWeight:650}}>주문 수량 (주)<input style={{...field,marginTop:6}} inputMode="numeric" value={qty} onChange={e=>{setQty(e.target.value.replace(/\\D/g,"").slice(0,6));orderChange()}}/></label>}
+    {quantityMode==="PERCENT"&&<label style={{fontSize:13,fontWeight:650}}>체결 비중 (%)<input style={{...field,marginTop:6}} inputMode="numeric" value={percent} onChange={e=>{setPercent(e.target.value.replace(/\\D/g,"").slice(0,3));orderChange()}} placeholder="1~100" min={1} max={100}/><span style={{display:"block",fontSize:12,color:"#64748b",marginTop:5}}>{side==="BUY"?"회원별 사용 가능 원화 잔고의 비중":"회원별 현재 종목의 매도 가능 수량 비중"} · 1주 단위 내림</span></label>}
+    {quantityMode==="AMOUNT"&&<label style={{fontSize:13,fontWeight:650}}>회원별 거래 목표금액 (원)<input style={{...field,marginTop:6}} inputMode="numeric" value={amountKrw} onChange={e=>{setAmountKrw(e.target.value.replace(/\\D/g,"").slice(0,11));orderChange()}} placeholder="예: 100000"/><span style={{display:"block",fontSize:12,color:"#64748b",marginTop:5}}>입력 금액을 체결 단가로 나눈 뒤 1주 단위로 내림</span></label>}
     <label style={{fontSize:13,fontWeight:650}}>체결 단가 방식<select style={{...field,marginTop:6}} value={priceMode} onChange={e=>{setPriceMode(e.target.value as "QUOTE"|"CUSTOM");orderChange()}}><option value="QUOTE">현재 기준 시세</option><option value="CUSTOM">관리자 지정 단가</option></select></label>
     {priceMode==="CUSTOM"&&<label style={{fontSize:13,fontWeight:650}}>지정 체결 단가 (원)<input style={{...field,marginTop:6}} type="number" min="1" max="10000000" step="1" value={manualPrice} onChange={e=>{setManualPrice(e.target.value);orderChange()}} placeholder="예: 65000"/></label>}
     <label style={{fontSize:13,fontWeight:650}}>체결 표시시각<select style={{...field,marginTop:6}} value={timeMode} onChange={e=>{setTimeMode(e.target.value as "NOW"|"CUSTOM");orderChange()}}><option value="NOW">실제 처리시각</option><option value="CUSTOM">관리자 지정시각 (한국시간)</option></select></label>
     {timeMode==="CUSTOM"&&<label style={{fontSize:13,fontWeight:650}}>지정 표시시각 (한국시간)<input style={{...field,marginTop:6}} type="datetime-local" step="1" value={manualTime} onChange={e=>{setManualTime(e.target.value);orderChange()}}/></label>}
     {(priceMode==="CUSTOM"||timeMode==="CUSTOM")&&<p style={{fontSize:12,color:"#7b5261",lineHeight:1.6}}>관리자 지정 거래는 실제 처리시각과 지정값을 구분해 보관합니다. 회원 잔액 및 보유 수량 제한은 그대로 적용됩니다.</p>}
     <div style={{background:"#f3f7fd",borderRadius:9,padding:12,fontSize:13,display:"grid",gap:5}}>
-     {priceMode==="CUSTOM"?<><span>관리자 지정 체결 단가: <strong>{money(manualPrice||0)}원</strong></span><span>예상 거래금액: {money(Number(manualPrice||0)*Number(qty||0))}원</span><span style={{fontSize:12,color:"#895663"}}>현재 시세 제공 여부와 별도로 관리자 지정 단가로 내부 체결합니다.</span></>:data.quote?<><span>참고 시세: <strong>{money(data.quote.price)}원</strong></span><span>예상 거래금액: {money(data.quote.price*Number(qty||0))}원</span><span style={{fontSize:12,color:"#66758c"}}>{data.quote.marketStatus==="REGULAR_SESSION"?"정규장 시세":"정규장 외"} · 서버 확인 시세로 결정</span></>:<span style={{color:"#8d4854"}}>{symbol.length===6?"시세 조회 불가 · 체결할 수 없습니다.":"종목코드를 입력해 주세요."}</span>}
+      <span>계산 기준 단가: <strong>{effectivePrice>0?money(effectivePrice)+"원":"조회 중"}</strong></span>
+      {priceMode==="QUOTE"&&<span style={{fontSize:12,color:"#64748b"}}>현재 기준 시세 · 실제 체결가는 서버에서 재확인되므로 예상 거래금액과 차이 날 수 있습니다.</span>}
+      {priceMode==="CUSTOM"&&<span style={{fontSize:12,color:"#895663"}}>관리자 지정 단가 적용 · 내부 체결</span>}
+      {selectedMembers.length>0&&<><strong style={{marginTop:5}}>회원별 예상 체결 ({plans.filter(p=>!p.error).length}명 가능 / {plans.filter(p=>!!p.error).length}명 제외)</strong><div style={{display:"grid",gap:5,maxHeight:165,overflowY:"auto"}}>{plans.map(p=><div key={p.member.id} style={{display:"flex",justifyContent:"space-between",gap:8,color:p.error?"#b83246":"#263e60"}}><span>{p.member.legal_name||p.member.username}</span><span style={{textAlign:"right"}}>{p.error||money(p.qty)+"주 · "+money(p.gross)+"원"}</span></div>)}</div></>}
     </div>
     <label style={{fontSize:13,fontWeight:650}}>관리자 처리 사유 (필수 · 10자 이상)<textarea rows={3} maxLength={500} style={{...field,marginTop:6,resize:"vertical"}} placeholder="체결 실패 원인, 회원의 주문 요청 근거, 확인 내역 등을 구체적으로 입력" value={reason} onChange={e=>setReason(e.target.value)}/></label>
     <button type="button" disabled={busy||!totalSelected||!data.enabled||(priceMode==="QUOTE"&&(!data.quote||data.quote.marketStatus!=="REGULAR_SESSION"))} onClick={()=>void submit()} style={{...button,background:side==="BUY"?"#275ac1":"#b83246",color:"#fff",opacity:busy||!totalSelected||!data.enabled||(priceMode==="QUOTE"&&data.quote?.marketStatus!=="REGULAR_SESSION")?0.5:1,padding:14}}>{busy?"회원별 체결 처리 중":totalSelected+"명 "+(side==="BUY"?"매수":"매도")+" 일괄 체결"}</button>
