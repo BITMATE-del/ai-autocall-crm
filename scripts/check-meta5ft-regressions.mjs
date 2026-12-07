@@ -16,6 +16,9 @@ const referrals=source("src/app/partner/referrals/page.tsx");
 const api=source("src/app/api/admin/referrals/route.ts");
 const proxy=source("src/proxy.ts");
 const cfd=source("src/app/api/cfd/orders/route.ts");
+const cfdPage=source("src/app/cfd/page.tsx");
+const metalFeed=source("src/lib/metal-feed.ts");
+const goldHealth=source("src/app/api/commodities/health/route.ts");
 const share=source("src/components/CfdShareCard.tsx");
 const fillTimeAdmin=source("src/app/api/admin/stock-fill-times/route.ts");
 const fillTimePartnerApi=source("src/app/api/partner/stock-fill-times/route.ts");
@@ -70,6 +73,7 @@ const checks=[
  ["referral URL points to META5FT",()=>{assert.match(referrals,/https:\/\/meta5ft\.com\/auth\?ref=/);assert.doesNotMatch(referrals,/hfmtrade\.co\.kr/);}],
  ["HQ can issue a referral code to a selected agent",()=>{assert.match(api,/const isHq=a\.role==="ADMIN"/);assert.match(api,/body\.organizationId/);assert.match(api,/randomBytes\(5\)/);}],
  ["public partner links redirect to partner site",()=>assert.match(proxy,/https:\/\/partner\.meta5ft\.com/)],
+ ["gold UI displays exact missing-feed reason without bypassing order-price safety",()=>{assert.match(cfdPage,/FEED_NOT_CONFIGURED/);assert.match(cfdPage,/골드 시세 API 미연결/);assert.match(cfdPage,/disabled=\{!ready\|\|\(!extra&&price<=0\)\}/);assert.match(cfdPage,/if\(extra&&!metalQuotes\[symbol\]\?\.tradeEnabled\)/);assert.match(metalFeed,/if\(!key\)throw Error\("FEED_NOT_CONFIGURED"\)/);assert.match(goldHealth,/tradeEnabled:process.env.KM_METALS_TRADING_ENABLED==="true"/);assert.match(cfd,/if\(process.env.KM_METALS_TRADING_ENABLED!=="true"\)/);}],
  ["CFD order does not block concurrent positions",()=>assert.doesNotMatch(cfd,/ACTIVE_ORDER_EXISTS|km_cfd_one_active_per_member ON/)],
  ["HQ can selectively grant stock events to agents under sub-HQ",()=>{assert.match(orgPermissionApi,/\["STOCK_EVENT_GRANT","STOCK_TRADE_EXECUTION"\]\.includes\(key\)/);assert.match(orgPermissionApi,/parent\.id,key,a\.id/);assert.match(orgPermissionApi,/km_permission_change_logs/);assert.match(adminPermissionUi,/주식 이벤트 지급 권한은 부본사·영업자/);}],
  ["agent stock gift access remains permission and org scoped",()=>{assert.match(partnerGrants,/permitted\(a,"STOCK_EVENT_GRANT"\)/);assert.match(partnerGrants,/memberInScope\(actor,id\)/);assert.match(partnerGrants,/memberInScope\(actor,g\.user_id\)/);}],
