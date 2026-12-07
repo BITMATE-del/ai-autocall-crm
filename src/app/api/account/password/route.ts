@@ -1,6 +1,6 @@
 import {NextRequest,NextResponse} from "next/server";
 import bcrypt from "bcryptjs";
-import {currentUser,database,throttle} from "@/lib/auth";
+import {currentUser,database,throttle,clearThrottle} from "@/lib/auth";
 export const dynamic="force-dynamic";
 export async function POST(req:NextRequest){
  const u=await currentUser();if(!u?.id)return NextResponse.json({error:"LOGIN_REQUIRED"},{status:401});
@@ -18,7 +18,10 @@ export async function POST(req:NextRequest){
   if(!result.rowCount||!(await bcrypt.compare(old,result.rows[0].password_hash))){await c.query("ROLLBACK");return NextResponse.json({error:"CURRENT_PASSWORD_INCORRECT"},{status:403})}
   const hash=await bcrypt.hash(next,12);
   await c.query("UPDATE km_users SET password_hash=$2 WHERE id=$1",[u.id,hash]);
+  const stored=(await c.query("SELECT password_hash FROM km_users WHERE id=$1",[u.id])).rows[0]?.password_hash;
+  if(!stored||!(await bcrypt.compare(next,stored)))throw Error("PASSWORD_SAVE_VERIFY_FAILED");
   await c.query("COMMIT");
+  await clearThrottle("login-fail-v2",u.username.toLowerCase()).catch(()=>{});
   return NextResponse.json({ok:true},{headers:{"Cache-Control":"no-store"}});
  }catch(e){await c.query("ROLLBACK");return NextResponse.json({error:"CHANGE_FAILED"},{status:503})}finally{c.release()}
 }
