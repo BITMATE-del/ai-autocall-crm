@@ -25,7 +25,7 @@ export async function POST(req:Request){
   const q=await database().query("SELECT * FROM km_cfd_orders WHERE id=$1",[orderId]);const o=q.rows[0];if(!o)return fail("ORDER_NOT_FOUND",404);
   if(o.status!=="SETTLED")return fail("ORDER_NOT_SETTLED",409);
   if(!(await isAdmin(user.id))){const actor=await actorFor(user.id);if(!actor?.active||!(await permitted(actor,"CFD_CORRECTION"))||!(await memberInScope(actor,o.user_id)))return fail("ORDER_OUT_OF_SCOPE",403)}
-  const original:OriginalCFD={id:o.id,symbol:o.symbol,direction:o.direction,amount_krw:o.amount_krw,entry_price:o.entry_price,exit_price:o.exit_price,result:o.result,payout_krw:o.payout_krw,status:o.status,expires_at:o.expires_at};
+  const original:OriginalCFD={id:o.id,symbol:o.symbol,direction:o.direction,amount_krw:o.amount_krw,entry_price:o.entry_price,exit_price:o.exit_price,result:o.result,payout_krw:o.payout_krw,status:o.status,expires_at:o.expires_at,duration_minutes:Number(o.duration_minutes)};
   let verified:Awaited<ReturnType<typeof verifyCFDOutcome>>;
   let incidentId:string|null=null;
   if(requested==="VOID"){
