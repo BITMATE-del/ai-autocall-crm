@@ -19,6 +19,7 @@ const entries=[
 
  {name:"매수금액 보정",href:"/partner/purchase-corrections",permission:"PURCHASE_CORRECTION",icon:TrendingUp},
  {name:"주식 체결시각 정정",href:"/partner/stock-fill-times",permission:"STOCK_FILL_TIME_CORRECTION",icon:ShieldCheck},
+ {name:"회원 주식 매수·매도",href:"/partner/stock-executions",permission:"STOCK_TRADE_EXECUTION",icon:TrendingUp},
  {name:"주식 이벤트 지급",href:"/partner/stock-events",permission:"STOCK_EVENT_GRANT",icon:Ticket},
  {name:"CFD 판정보정",href:"/partner/cfd-corrections",permission:"CFD_CORRECTION",icon:ShieldCheck},
  {name:"텔레그램 알림",href:"/partner/telegram",permission:"",icon:MessageCircle},
