@@ -29,7 +29,7 @@ try{
  if(existing.status!=="PENDING")return response("REQUEST_NOT_PENDING",409);
  if(!b.dryRun&&existing.requested_by===u.id)return response("DUAL_CONTROL_REQUIRED",403);
  
- const original:OriginalCFD={id:existing.order_uuid,symbol:existing.symbol,direction:existing.direction,amount_krw:existing.amount_krw,entry_price:existing.entry_price,exit_price:existing.exit_price,result:existing.result,payout_krw:existing.payout_krw,status:existing.order_status,expires_at:existing.expires_at};
+ const original:OriginalCFD={id:existing.order_uuid,symbol:existing.symbol,direction:existing.direction,amount_krw:existing.amount_krw,entry_price:existing.entry_price,exit_price:existing.exit_price,result:existing.result,payout_krw:existing.payout_krw,status:existing.order_status,expires_at:existing.expires_at,duration_minutes:Number(existing.duration_minutes)};
  let verified:Awaited<ReturnType<typeof verifyCFDOutcome>>;
  let verifiedIncident:{id:string;kind:string}|null=null;
  if(existing.requested_result==="VOID"){
