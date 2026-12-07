@@ -12,7 +12,7 @@ if(metalSymbol(order.symbol)){if(Number((order as OriginalCFD & {duration_minute
 else if(Number((order as OriginalCFD & {duration_minutes?:number}).duration_minutes)===30){
  if(!cryptoSymbols.has(order.symbol))throw Error("UNSUPPORTED_SYMBOL");
  const u=new URL("https://data-api.binance.vision/api/v3/aggTrades");
- u.searchParams.set("symbol",order.symbol);u.searchParams.set("startTime",String(expiry-10000));u.searchParams.set("endTime",String(expiry));u.searchParams.set("limit","1000");
+ u.searchParams.set("symbol",order.symbol);u.searchParams.set("endTime",String(expiry));u.searchParams.set("limit","1000");
  const r=await fetch(u,{cache:"no-store",signal:AbortSignal.timeout(6000)});
  if(!r.ok)throw Error("TRADE_TICK_UNAVAILABLE");
  const json:unknown=await r.json();
