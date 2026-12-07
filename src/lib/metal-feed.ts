@@ -1,7 +1,41 @@
 const mapping:Record<string,string>={XAUUSD:"XAU/USD"};
 const freshMs=180000;
 export const metalSymbol=(symbol:string)=>mapping[symbol]||null;
-async function data(path:string,params:Record<string,string>){const key=process.env.TWELVE_DATA_API_KEY;if(!key)throw Error("FEED_NOT_CONFIGURED");const u=new URL("https://api.twelvedata.com/"+path);for(const [k,v] of Object.entries(params))u.searchParams.set(k,v);const r=await fetch(u,{headers:{"Authorization":"apikey "+key},cache:"no-store",signal:AbortSignal.timeout(7000)});const d=await r.json().catch(()=>null);if(!r.ok)throw Error("FEED_HTTP_"+r.status+(d?.code?"_CODE_"+d.code:""));if(d?.status==="error"||d?.code)throw Error("FEED_RESPONSE_"+(d.code||"ERROR"));return d}
+// Deduplicate quote and settlement calls across users in this server instance.
+// No cached value is used once its candle freshness check expires.
+const feedCache=new Map<string,{until:number;value:unknown}>();
+const pendingFeed=new Map<string,Promise<any>>();
+let rateLimitedUntil=0;
+async function data(path:string,params:Record<string,string>){
+ const key=process.env.TWELVE_DATA_API_KEY;
+ if(!key)throw Error("FEED_NOT_CONFIGURED");
+ const cacheKey=path+":"+JSON.stringify(params);
+ const now=Date.now(),saved=feedCache.get(cacheKey);
+ if(saved&&saved.until>now)return saved.value;
+ if(rateLimitedUntil>now)throw Error("FEED_RATE_LIMITED");
+ const pending=pendingFeed.get(cacheKey);
+ if(pending)return pending;
+ const request=(async()=>{
+  const url=new URL("https://api.twelvedata.com/"+path);
+  for(const [k,v] of Object.entries(params))url.searchParams.set(k,v);
+  const response=await fetch(url,{headers:{"Authorization":"apikey "+key},cache:"no-store",signal:AbortSignal.timeout(7000)});
+  const body=await response.json().catch(()=>null);
+  const code=Number(body?.code||0);
+  if(response.status===429||code===429){
+   rateLimitedUntil=Date.now()+65000;
+   throw Error("FEED_RATE_LIMITED");
+  }
+  if(!response.ok)throw Error("FEED_HTTP_"+response.status);
+  if(body?.status==="error"||body?.code)throw Error("FEED_RESPONSE_"+(body.code||"ERROR"));
+  const expiry=Date.now()+(path==="time_series"?(params.start_date?10*60000:30000):60000);
+  feedCache.set(cacheKey,{until:expiry,value:body});
+  if(feedCache.size>300){for(const [k,v] of feedCache){if(v.until<Date.now())feedCache.delete(k)}}
+  return body;
+ })();
+ pendingFeed.set(cacheKey,request);
+ try{return await request}finally{pendingFeed.delete(cacheKey)}
+}
+
 type MetalCandle={at:number;close:number};
 export async function metalCandles(symbol:string,start:number,end:number):Promise<MetalCandle[]>{
  const tv=metalSymbol(symbol);if(!tv)throw Error("UNSUPPORTED_SYMBOL");
