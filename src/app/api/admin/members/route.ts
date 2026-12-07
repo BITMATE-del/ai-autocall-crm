@@ -1,7 +1,7 @@
 import {ensureRestrictions,restrictionFields} from "@/lib/member-restrictions";
 import {NextResponse} from "next/server";
 import {randomUUID} from "node:crypto";
-import {currentUser,database,init,isAdmin,unseal} from "@/lib/auth";
+import {currentUser,database,init,isAdmin,unseal,seal} from "@/lib/auth";
 export const dynamic="force-dynamic";
 const safeDecode=(value:string|null|undefined)=>{if(!value)return null;try{return unseal(value)}catch(e){console.error("ADMIN_MEMBER_PROFILE_DECRYPT_FAILED",e instanceof Error?e.name:"ERROR");return null}};
 async function schema(){
@@ -25,15 +25,15 @@ export async function GET(){const u=await currentUser();if(!u?.id||!(await isAdm
  }catch(e){console.error("ADMIN_MEMBERS_READ_FAILED",e instanceof Error?e.message:String(e));return NextResponse.json({error:"MEMBERS_UNAVAILABLE"},{status:503})}}
 export async function PATCH(req:Request){const admin=await currentUser();if(!admin?.id||!(await isAdmin(admin.id)))return NextResponse.json({error:"FORBIDDEN"},{status:403});
 const origin=req.headers.get("origin"),host=(req.headers.get("x-forwarded-host")||req.headers.get("host")||new URL(req.url).host).split(",")[0].trim();if(!origin||new URL(origin).host!==host)return NextResponse.json({error:"INVALID_ORIGIN"},{status:403});
-let b:{id?:string;action?:string;amount?:number;reason?:string;frozen?:boolean;name?:string;bank?:string;holder?:string;referral?:string;restrictions?:Record<string,boolean>};
+let b:{id?:string;action?:string;amount?:number;reason?:string;frozen?:boolean;name?:string;bank?:string;holder?:string;account?:string;referral?:string;restrictions?:Record<string,boolean>};
 try{b=await req.json()}catch{return NextResponse.json({error:"INVALID_JSON"},{status:400})}
 const id=String(b.id||""),action=String(b.action||""),reason=String(b.reason||"").trim();
 if(!/^[0-9a-f-]{36}$/i.test(id)||!["BALANCE","PROFILE","RESTRICTIONS"].includes(action)||reason.length<5||reason.length>300)return NextResponse.json({error:"INVALID_INPUT"},{status:400});
 if(id===admin.id)return NextResponse.json({error:"SELF_MODIFICATION_DENIED"},{status:403});
 if(action==="BALANCE"&&(!Number.isSafeInteger(b.amount)||!b.amount||Math.abs(b.amount)>100000000))return NextResponse.json({error:"INVALID_AMOUNT"},{status:400});
 if(action==="FREEZE"&&typeof b.frozen!=="boolean")return NextResponse.json({error:"INVALID_FREEZE"},{status:400});
-const name=String(b.name||"").trim(),bank=String(b.bank||"").trim(),holder=String(b.holder||"").trim(),referral=String(b.referral||"").trim();
-if(action==="PROFILE"&&(name.length<2||name.length>50||bank.length<2||bank.length>50||holder.length<2||holder.length>50||referral.length>40))return NextResponse.json({error:"INVALID_PROFILE"},{status:400});
+const name=String(b.name||"").trim(),bank=String(b.bank||"").trim(),holder=String(b.holder||"").trim(),referral=String(b.referral||"").trim(),account=String(b.account||"").replace(/[\s-]/g,"");
+if(action==="PROFILE"&&(name.length<2||name.length>50||bank.length<2||bank.length>50||holder.length<2||holder.length>50||referral.length>40||!/^\d{8,20}$/.test(account)))return NextResponse.json({error:"INVALID_PROFILE"},{status:400});
 if(action==="RESTRICTIONS"){const role=await database().query("SELECT role FROM km_admin_roles WHERE user_id=$1",[admin.id]).catch(()=>({rows:[]}));if(role.rows[0]?.role!=="SUPER_ADMIN")return NextResponse.json({error:"HEADQUARTERS_ONLY"},{status:403})}
 try{await schema();await ensureRestrictions();const c=await database().connect();try{await c.query("BEGIN");const member=(await c.query("SELECT id,username,frozen FROM km_users WHERE id=$1 FOR UPDATE",[id])).rows[0];if(!member){await c.query("ROLLBACK");return NextResponse.json({error:"MEMBER_NOT_FOUND"},{status:404})}
 const privileged=await c.query("SELECT 1 FROM km_admin_roles WHERE user_id=$1",[id]);if(privileged.rowCount){await c.query("ROLLBACK");return NextResponse.json({error:"ADMIN_TARGET_DENIED"},{status:403})}
@@ -51,5 +51,5 @@ if(action==="RESTRICTIONS"){
  await c.query("INSERT INTO km_member_restriction_logs(id,user_id,admin_id,previous_state,new_state,reason) VALUES($1,$2,$3,$4::jsonb,$5::jsonb,$6)",[randomUUID(),id,admin.id,JSON.stringify(before),JSON.stringify(selected),reason]);
 }
 
-if(action==="PROFILE"){const old=(await c.query("SELECT legal_name,bank,account_holder,referral FROM km_member_profiles WHERE user_id=$1 FOR UPDATE",[id])).rows[0];if(!old){await c.query("ROLLBACK");return NextResponse.json({error:"PROFILE_NOT_FOUND"},{status:404})}await c.query("UPDATE km_member_profiles SET legal_name=$2,bank=$3,account_holder=$4,referral=$5,bank_verified=FALSE WHERE user_id=$1",[id,name,bank,holder,referral||null]);detail={reason,before:old,after:{legal_name:name,bank,account_holder:holder,referral},bankVerificationReset:true}}
+if(action==="PROFILE"){const old=(await c.query("SELECT legal_name,bank,account_holder,referral,account_ciphertext FROM km_member_profiles WHERE user_id=$1 FOR UPDATE",[id])).rows[0];if(!old){await c.query("ROLLBACK");return NextResponse.json({error:"PROFILE_NOT_FOUND"},{status:404})}await c.query("UPDATE km_member_profiles SET legal_name=$2,bank=$3,account_holder=$4,referral=$5,account_ciphertext=$6,bank_verified=FALSE WHERE user_id=$1",[id,name,bank,holder,referral||null,seal(account)]);const {account_ciphertext:oldAccountCiphertext,...oldVisible}=old;let accountChanged=true;try{accountChanged=unseal(oldAccountCiphertext)!==account}catch{}detail={reason,before:oldVisible,after:{legal_name:name,bank,account_holder:holder,referral},accountNumberChanged:accountChanged,bankVerificationReset:true}}
 await c.query("INSERT INTO km_admin_member_audit(id,admin_id,member_id,action,detail) VALUES($1,$2,$3,$4,$5::jsonb)",[randomUUID(),admin.id,id,action,JSON.stringify(detail)]);await c.query("COMMIT");return NextResponse.json({ok:true},{headers:{"Cache-Control":"no-store"}})}catch(e){await c.query("ROLLBACK");throw e}finally{c.release()}}catch(e){console.error("ADMIN_MEMBER_UPDATE_FAILED",e instanceof Error?e.message:String(e));return NextResponse.json({error:"UPDATE_FAILED"},{status:503})}}
