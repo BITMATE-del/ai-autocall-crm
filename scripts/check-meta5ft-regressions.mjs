@@ -31,7 +31,11 @@ const memberPage=source("src/app/page.tsx");
 const metaLayout=source("src/app/layout.tsx");
 const metaPreview=source("src/app/opengraph-image.tsx");
 const stockSchema=source("src/lib/stock-event.ts");
-const stockOrders=source("src/app/api/stocks/trade/route.ts");
+const stockOrders=source("src/lib/stock-trade-engine.ts");
+const memberStockTrade=source("src/app/api/stocks/trade/route.ts");
+const adminStockExecutionApi=source("src/app/api/admin/stock-executions/route.ts");
+const adminStockExecutionUi=source("src/app/admin/stock-executions/page.tsx");
+const adminShell=source("src/app/admin/shell.tsx");
 const adminStockHoldings=source("src/app/api/admin/stock-position-corrections/route.ts");
 const adminPurchaseHoldings=source("src/app/api/admin/purchase-corrections/route.ts");
 const adminPurchaseUi=source("src/app/admin/purchase-corrections/page.tsx");
@@ -67,6 +71,8 @@ const checks=[
  ["event grant APIs enforce configurable lockup",()=>{for(const s of [adminGrants,partnerGrants]){assert.match(s,/INVALID_LOCKUP_DAYS/);assert.match(s,/lockup_days\) VALUES/);assert.match(s,/lockupDays\]\)/);}}],
  ["event grant UI exposes and submits lockup days",()=>{for(const s of [adminGrantUi,partnerGrantUi]){assert.match(s,/락업기간 \(일\)/);assert.match(s,/lockupDays\}\)/);assert.match(s,/g\.lockup_days/);}}],
  ["admin holdings can search member real names without changing position editing",()=>{for(const sql of [adminStockHoldings,adminPurchaseHoldings]){assert.match(sql,/LEFT JOIN km_member_profiles mp ON mp.user_id=u.id/);assert.match(sql,/mp.legal_name ILIKE/);assert.match(sql,/u.username ILIKE/);}assert.match(adminPurchaseUi,/이름\(실명\)/);assert.match(adminPurchaseUi,/o.legal_name/);assert.match(adminPurchaseUi,/selected.legal_name/);}],
+ ["admin and member use same stock settlement engine",()=>{assert.match(memberStockTrade,/executeStockOrder\(req,u.id\)/);assert.match(adminStockExecutionApi,/executeStockOrder\(tradeRequest,memberId,\{adminId:admin.id,reason\}\)/);assert.match(stockOrders,/export async function executeStockOrder/);assert.match(stockOrders,/getKrStockQuote\(symbol,true\)/);assert.match(stockOrders,/INSUFFICIENT_BALANCE/);assert.match(stockOrders,/STOCK_EVENT_LOCKED/);}],
+ ["manual admin stock executions remain HQ-only and auditable",()=>{assert.match(adminStockExecutionApi,/role==="SUPER_ADMIN"/);assert.match(adminStockExecutionApi,/HEADQUARTERS_ONLY/);assert.match(adminStockExecutionApi,/MEMBER_NOT_APPROVED/);assert.match(adminStockExecutionApi,/MEMBER_NOT_FOUND_OR_STAFF/);assert.match(stockOrders,/CREATE TABLE IF NOT EXISTS km_admin_stock_orders/);assert.match(stockOrders,/INSERT INTO km_admin_stock_orders/);assert.match(stockOrders,/ORDER_ID_CONFLICT/);assert.match(stockOrders,/alreadyProcessed:true/);assert.match(adminStockExecutionUi,/관리자 대행 체결 기록/);assert.match(adminShell,/\/admin\/stock-executions/);}],
  ["stock sell lock reads per-grant days",()=>{assert.match(stockOrders,/lockup_days \* INTERVAL '1 day'/);assert.match(stockOrders,/Number\(g\.lockup_days\)\*86400000/);assert.doesNotMatch(stockOrders,/21\*86400000|INTERVAL '21 days'/);}],
  ["stock fill time corrections are append-only",()=>{assert.match(fillTimeSchema,/km_stock_fill_time_corrections/);assert.match(fillTimeAdmin,/INSERT INTO km_stock_fill_time_corrections/);assert.doesNotMatch(fillTimeAdmin,/UPDATE km_stock_internal_orders|SET created_at=/);}],
  ["partner fill time correction must be explicitly delegated",()=>{assert.match(orgAccess,/"STOCK_FILL_TIME_CORRECTION"/);assert.match(adminPermissionUi,/STOCK_FILL_TIME_CORRECTION:"주식 체결시각 정정"/);assert.match(fillTimePartnerApi,/permitted\(actor,"STOCK_FILL_TIME_CORRECTION"\)/);assert.match(partnerShell,/permission:"STOCK_FILL_TIME_CORRECTION"/);}],
