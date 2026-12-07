@@ -1,3 +1,4 @@
+import {cfdDurationMs} from "@/lib/cfd-duration";
 import {ensureCFDCorrectionSchema} from "@/lib/cfd-correction-schema";
 import {NextResponse} from "next/server";
 import {randomUUID} from "node:crypto";
@@ -29,7 +30,7 @@ export async function POST(req:Request){
   let incidentId:string|null=null;
   if(requested==="VOID"){
    await ensureIncidentSchema();
-   const start=new Date(new Date(o.expires_at).getTime()-Number(o.duration_minutes||3)*60000);
+   const start=new Date(new Date(o.expires_at).getTime()-cfdDurationMs(Number(o.duration_minutes||3)));
    const proof=await database().query("SELECT id FROM km_cfd_verified_incidents WHERE symbol=$1 AND reviewed_at IS NOT NULL AND start_at<=$2 AND end_at>=$3 ORDER BY reviewed_at DESC LIMIT 1",[o.symbol,start,o.expires_at]);
    incidentId=proof.rows[0]?.id||null;
    if(!incidentId)return fail("VOID_REQUIRES_VERIFIED_SERVER_INCIDENT",409);
@@ -67,7 +68,7 @@ export async function POST(req:Request){
     await c.query("ROLLBACK");return fail("TRADE_CHANGED_RELOAD",409)}
    if(!(await isAdmin(user.id))){const actor=await actorFor(user.id);if(!actor?.active||!(await permitted(actor,"CFD_CORRECTION"))||!(await memberInScope(actor,locked.user_id))){await c.query("ROLLBACK");return fail("ORDER_OUT_OF_SCOPE",403)}}
    if(requested==="VOID"){
-    const proof=await c.query("SELECT id FROM km_cfd_verified_incidents WHERE id=$1 AND symbol=$2 AND reviewed_at IS NOT NULL AND start_at<=$3 AND end_at>=$4 FOR SHARE",[incidentId,locked.symbol,new Date(new Date(locked.expires_at).getTime()-Number(locked.duration_minutes||3)*60000),locked.expires_at]);
+    const proof=await c.query("SELECT id FROM km_cfd_verified_incidents WHERE id=$1 AND symbol=$2 AND reviewed_at IS NOT NULL AND start_at<=$3 AND end_at>=$4 FOR SHARE",[incidentId,locked.symbol,new Date(new Date(locked.expires_at).getTime()-cfdDurationMs(Number(locked.duration_minutes||3))),locked.expires_at]);
     if(!proof.rowCount){await c.query("ROLLBACK");return fail("SERVER_INCIDENT_CHANGED",409)}
    }
    // Existing review-only requests have no financial effect. Supersede them atomically.
