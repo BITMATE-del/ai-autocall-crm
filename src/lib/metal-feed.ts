@@ -27,7 +27,7 @@ async function data(path:string,params:Record<string,string>){
   }
   if(!response.ok)throw Error("FEED_HTTP_"+response.status);
   if(body?.status==="error"||body?.code)throw Error("FEED_RESPONSE_"+(body.code||"ERROR"));
-  const expiry=Date.now()+(path==="time_series"?(params.start_date?10*60000:30000):60000);
+  const expiry=Date.now()+(path==="time_series"?(params.start_date?60*60000:30000):60000);
   feedCache.set(cacheKey,{until:expiry,value:body});
   if(feedCache.size>300){for(const [k,v] of feedCache){if(v.until<Date.now())feedCache.delete(k)}}
   return body;
@@ -40,8 +40,15 @@ type MetalCandle={at:number;close:number};
 export async function metalCandles(symbol:string,start:number,end:number):Promise<MetalCandle[]>{
  const tv=metalSymbol(symbol);if(!tv)throw Error("UNSUPPORTED_SYMBOL");
  const fmt=(t:number)=>new Date(t).toISOString().slice(0,19);
- const nearNow=end>=Date.now()-90000;
- const params:Record<string,string>=nearNow?{symbol:tv,interval:"1min",timezone:"UTC",outputsize:"30"}:{symbol:tv,interval:"1min",timezone:"UTC",start_date:fmt(start),end_date:fmt(end)};
+ // All recent entry quotes and expiries share ONE request key instead of
+ // generating a distinct upstream request for every member's expiry timestamp.
+ const nearNow=end>=Date.now()-90*60000;
+ const groupMs=30*60000;
+ const bucket=Math.floor(end/groupMs)*groupMs;
+ const params:Record<string,string>=nearNow
+  ?{symbol:tv,interval:"1min",timezone:"UTC",outputsize:"120"}
+  :{symbol:tv,interval:"1min",timezone:"UTC",start_date:fmt(bucket-15*60000),end_date:fmt(bucket+groupMs)};
+
  const d=await data("time_series",params);
  if(!Array.isArray(d.values))throw Error("MINUTE_SERIES_UNAVAILABLE");
  return d.values.map((v:{datetime?:string;close?:string})=>({
@@ -70,8 +77,9 @@ export async function metalCurrent(symbol:string){
 }
 export async function metalSettlement(symbol:string,expiry:number){
  if(expiry>Date.now()-65000)throw Error("CANDLE_PENDING");
- let bars:MetalCandle[];
- try{bars=await metalCandles(symbol,expiry-6*60000,expiry)}catch(e){if(Date.now()-expiry>20*60000)throw e;bars=await metalCandles(symbol,Date.now()-30*60000,Date.now())}
+ // Recent expiries use the same shared 120-minute window as entry quotes.
+ // Historical expiries use rounded 30-minute windows, never per-order URLs.
+ const bars=await metalCandles(symbol,expiry-6*60000,expiry);
  const bar=bars.find(x=>x.at+60000<=expiry);
  if(!bar||expiry-(bar.at+60000)>120000)throw Error("SETTLEMENT_CANDLE_UNAVAILABLE");
  return bar.close;
