@@ -24,6 +24,21 @@ export async function ensureAdminOrderSchema(){
 export async function executeStockOrder(req:Request,userId:string,manual?:{adminId:string;reason:string}){const u={id:userId};const origin=req.headers.get("origin"),host=(req.headers.get("x-forwarded-host")||req.headers.get("host")||new URL(req.url).host).split(",")[0].trim();if(origin&&new URL(origin).host!==host)return NextResponse.json({error:"INVALID_ORIGIN"},{status:403});let b:any;try{b=await req.json()}catch{return NextResponse.json({error:"INVALID_BODY"},{status:400})}
 const symbol=String(b.symbol||""),side=String(b.side||""),qtyStr=String(b.qty||""),orderId=String(b.clientOrderId||"");if(!/^\d{6}$/.test(symbol)||!["BUY","SELL"].includes(side)||!/^[1-9]\d{0,5}$/.test(qtyStr)||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderId))return NextResponse.json({error:"INVALID_ORDER"},{status:400});
 if(process.env.KM_STOCK_INTERNAL_TRADING_ENABLED!=="true")return NextResponse.json({error:"STOCK_TRADING_NOT_CONFIGURED"},{status:503});
+// Check the immutable order identifier before requesting another quote. A retry must not double-fill even if the market has since closed.
+try{
+ await ensureStockTradeSchema();
+ if(manual)await ensureAdminOrderSchema();
+ const prior=(await database().query("SELECT user_id FROM km_stock_internal_orders WHERE id=$1",[orderId])).rows[0];
+ if(prior){
+  if(prior.user_id!==u.id)return NextResponse.json({error:"ORDER_ID_CONFLICT"},{status:409});
+  if(manual){
+   const audited=await database().query("SELECT 1 FROM km_admin_stock_orders WHERE order_id=$1 AND admin_id=$2 AND user_id=$3",[orderId,manual.adminId,u.id]);
+   if(!audited.rowCount)return NextResponse.json({error:"ORDER_ID_CONFLICT"},{status:409});
+  }
+  return NextResponse.json({ok:true,alreadyProcessed:true,id:orderId});
+ }
+}catch(e){console.error("KM_STOCK_ORDER_IDEMPOTENCY_CHECK_FAILED",e instanceof Error?e.message:String(e));return NextResponse.json({error:"STOCK_SERVICE_UNAVAILABLE"},{status:503})}
+
 let quote;try{quote=await getKrStockQuote(symbol,true)}catch(e){return NextResponse.json({error:e instanceof Error?e.message:"QUOTE_UNAVAILABLE"},{status:503})}
 const qty=Number(qtyStr),gross=qty*quote.price;if(!Number.isSafeInteger(gross)||gross>10000000000)return NextResponse.json({error:"ORDER_TOO_LARGE"},{status:400});
 try{await ensureStockTradeSchema();await ensureStockEventSchema();if(manual)await ensureAdminOrderSchema();const restrictions=await getRestrictions(u.id);if(restrictions.stock_trading_blocked)return NextResponse.json({error:"STOCK_TRADING_RESTRICTED",message:"현재 계정의 국내주식 매수·매도 이용이 제한되어 있습니다.",restrictionType:"STOCK"},{status:403});const c=await database().connect();try{await c.query("BEGIN");await c.query("SELECT id FROM km_users WHERE id=$1 FOR UPDATE",[u.id]);await c.query("INSERT INTO km_krw_wallets(user_id,balance) VALUES($1,0) ON CONFLICT(user_id) DO NOTHING",[u.id]);const existing=await c.query("SELECT id,user_id FROM km_stock_internal_orders WHERE id=$1",[orderId]);if(existing.rowCount){await c.query("ROLLBACK");if(existing.rows[0].user_id!==u.id)return NextResponse.json({error:"ORDER_ID_CONFLICT"},{status:409});if(manual){const audited=await database().query("SELECT order_id FROM km_admin_stock_orders WHERE order_id=$1 AND admin_id=$2 AND user_id=$3",[orderId,manual.adminId,u.id]);if(!audited.rowCount)return NextResponse.json({error:"ORDER_ID_CONFLICT"},{status:409})}return NextResponse.json({ok:true,alreadyProcessed:true,id:orderId})}
