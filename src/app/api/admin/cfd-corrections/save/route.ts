@@ -1,3 +1,4 @@
+import {ensureCFDCorrectionSchema} from "@/lib/cfd-correction-schema";
 import {NextResponse} from "next/server";
 import {randomUUID} from "node:crypto";
 import {currentUser,database,isAdmin} from "@/lib/auth";
@@ -19,6 +20,7 @@ export async function POST(req:Request){
  if(!uid.test(orderId)||!["AUTO","WIN","LOSS","VOID"].includes(requested)||reason.length<10||reason.length>2000||evidence.length>4000)return fail("INVALID_INPUT",400);
  if(!dryRun&&process.env.KM_CFD_CORRECTION_APPROVAL_ENABLED!=="true")return fail("CORRECTION_DISABLED",503);
  try{
+  await ensureCFDCorrectionSchema();
   const q=await database().query("SELECT * FROM km_cfd_orders WHERE id=$1",[orderId]);const o=q.rows[0];if(!o)return fail("ORDER_NOT_FOUND",404);
   if(o.status!=="SETTLED")return fail("ORDER_NOT_SETTLED",409);
   if(!(await isAdmin(user.id))){const actor=await actorFor(user.id);if(!actor?.active||!(await permitted(actor,"CFD_CORRECTION"))||!(await memberInScope(actor,o.user_id)))return fail("ORDER_OUT_OF_SCOPE",403)}
