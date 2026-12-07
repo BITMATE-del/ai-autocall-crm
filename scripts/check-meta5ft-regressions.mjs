@@ -11,6 +11,7 @@ const loginRoute=source("src/app/api/auth/login/route.ts");
 const passwordChange=source("src/app/api/account/password/route.ts");
 const adminResetPassword=source("src/app/api/admin/members/reset-password/route.ts");
 const adminMembersPage=source("src/app/admin/members/page.tsx");
+const adminMembersApi=source("src/app/api/admin/members/route.ts");
 const referrals=source("src/app/partner/referrals/page.tsx");
 const api=source("src/app/api/admin/referrals/route.ts");
 const proxy=source("src/proxy.ts");
@@ -48,6 +49,7 @@ const checks=[
  ["new signup is pending and no session is created",()=>{assert.match(signup,/INSERT INTO km_signup_approvals\(user_id,status\)/);assert.match(signup,/SIGNUP_APPROVAL_PENDING/);assert.match(signupRoute,/status:"PENDING"/);assert.doesNotMatch(signupRoute,/createSession\(/);assert.match(signupForm,/가입승인 대기중입니다/);}],
  ["pending and rejected applicants cannot log in",()=>{assert.match(loginRoute,/SIGNUP_APPROVAL_PENDING/);assert.match(loginRoute,/SIGNUP_APPROVAL_REJECTED/);assert.match(signup,/approval\.rows\[0\]\?\.status==="PENDING"/);assert.match(signup,/approval\.rowCount&&approval\.rows\[0\]\?\.status!=="APPROVED"/);}],
  ["member password change verifies persistence and clears stale lockouts",()=>{assert.match(passwordChange,/bcrypt.compare\(next,stored\)/);assert.match(passwordChange,/clearThrottle\("login-fail-v2"/);assert.match(loginRoute,/throttleStatus\("login-fail-v2"/);assert.match(loginRoute,/clearThrottle\("login-fail-v2"/);assert.match(signup,/lower\(username\)=lower\(\$1\)/);}],
+ ["admin can update member account number securely",()=>{assert.match(adminMembersPage,/\["계좌번호",account,setAccount\]/);assert.match(adminMembersPage,/Object\.assign\(payload,\{name,bank,holder,referral,account\}\)|Object\.assign\(payload,\{name,bank,account,holder,referral\}\)/);assert.match(adminMembersApi,/seal\(account\)/);assert.match(adminMembersApi,/account_ciphertext=\$6,bank_verified=FALSE/);assert.match(adminMembersApi,/accountNumberChanged/);assert.doesNotMatch(adminMembersApi,/after:\{[^}]*account_ciphertext/);}],
  ["admin reset provides secure transferable credentials",()=>{assert.match(adminResetPassword,/temporaryPassword:password/);assert.match(adminMembersPage,/회원 전달용 안내 복사/);assert.match(adminMembersPage,/임시 비밀번호/);}],
  ["existing users remain active",()=>assert.match(signupApprovalSchema,/Pre-existing users remain approved/)],
  ["sales approvals are strictly scoped and audited",()=>{assert.match(signupApprovalActions,/ma\.agent_id/);assert.match(signupApprovalActions,/ma\.sub_hq_id/);assert.match(signupApprovalActions,/ownership\.agent_id!==actor\.id/);assert.match(signupApprovalActions,/ownership\.sub_hq_id!==actor\.org/);assert.match(signupApprovalActions,/INSERT INTO km_signup_approval_audit/);assert.match(signupApprovalActions,/ALREADY_DECIDED/);}],
