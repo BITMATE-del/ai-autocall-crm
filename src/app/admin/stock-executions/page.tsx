@@ -8,6 +8,8 @@ const field={border:"1px solid #cbd5e1",borderRadius:8,padding:"11px 13px",width
 const button={padding:"10px 16px",border:"1px solid #a5b9d8",borderRadius:8,background:"#fff",color:"#1e477a",fontWeight:700,cursor:"pointer"};
 const money=(n:number|string)=>Number(n||0).toLocaleString("ko-KR");
 const when=(x:string)=>new Date(x).toLocaleString("ko-KR",{timeZone:"Asia/Seoul"});
+const normalizeStockCode=(value:string)=>value.normalize("NFKC").replace(/[^0-9]/g,"").slice(0,6);
+const validStockCode=(value:string)=>/^[0-9]{6}$/.test(value);
 type QuantityMode="SHARES"|"PERCENT"|"AMOUNT";
 type OrderPlan={member:Member;qty:number;gross:number;price:number;error?:string};
 function calculatePlan(member:Member,side:"BUY"|"SELL",mode:QuantityMode,input:string,price:number):OrderPlan{
@@ -40,7 +42,7 @@ export default function StockExecutions({scope="admin"}:{scope?:"admin"|"partner
  async function load(q=search,code=symbol,signal?:AbortSignal){setLoading(true);try{
   const r=await fetch(api+"?"+new URLSearchParams({q,symbol:code}),{cache:"no-store",signal});
   const j=await r.json();if(!r.ok)throw Error(j.error||"회원 조회 실패");
-  if(!signal?.aborted){setData(j);setSelectedMembers(prev=>prev.map(m=>(j.members as Member[]).find(x=>x.id===m.id)||m));setError("")}
+  if(!signal?.aborted){setData(j);setSelectedMembers(prev=>prev.map(m=>(j.members as Member[]).find(x=>x.id===m.id)||({...m,holding:null})));setError("")}
  }catch(e){if(!signal?.aborted)setError(e instanceof Error?e.message:"회원 조회 실패")}
  finally{if(!signal?.aborted)setLoading(false)}}
  useEffect(()=>{const controller=new AbortController();const handle=setTimeout(()=>{void load(search,symbol,controller.signal)},350);return()=>{clearTimeout(handle);controller.abort()}},[search,symbol]);
@@ -53,9 +55,11 @@ export default function StockExecutions({scope="admin"}:{scope?:"admin"|"partner
  const quantityInput=quantityMode==="SHARES"?qty:quantityMode==="PERCENT"?percent:amountKrw;
  const plans=selectedMembers.map(m=>calculatePlan(m,side,quantityMode,quantityInput,effectivePrice));
  async function submit(){if(busy||selectedMembers.length===0)return;
-  if(!/^\d{6}$/.test(symbol)){setError("종목코드 6자리를 입력해 주세요.");return}
+  const normalizedCode=normalizeStockCode(symbol);
+  if(!validStockCode(normalizedCode)){setError("국내주식 종목코드는 6자리 숫자여야 합니다. 현재 입력: "+(symbol||"(없음)"));return}
   if(reason.trim().length<10||reason.trim().length>500){setError("실행 사유를 10~500자로 입력해 주세요.");return}
   if(!data.enabled){setError("내부 거래 기능이 비활성화되어 있습니다.");return}
+  if(loading){setError("종목 시세와 회원 보유수량을 조회 중입니다. 조회가 완료되면 다시 확인해 주세요.");return}
   if(priceMode==="QUOTE"&&(!data.quote||data.quote.marketStatus!=="REGULAR_SESSION")){setError("정규장 시세가 확인되지 않아 시세 체결할 수 없습니다.");return}
   const specified=Number(manualPrice);
   if(priceMode==="CUSTOM"&&(!/^\d{1,8}$/.test(manualPrice)||!Number.isSafeInteger(specified)||specified<1||specified>10000000)){setError("지정 단가는 1~10,000,000원 정수로 입력해 주세요.");return}
@@ -111,7 +115,7 @@ export default function StockExecutions({scope="admin"}:{scope?:"admin"|"partner
    <section style={{background:"#fff",border:"1px solid #dee5f0",borderRadius:12,padding:18,display:"grid",gap:13,alignContent:"start"}}>
     <h2 style={{fontSize:18,fontWeight:750}}>2. 주문 정보</h2>
     <div style={{display:"flex",gap:8}}>{(["BUY","SELL"] as const).map(x=><button type="button" key={x} onClick={()=>{setSide(x);orderChange()}} style={{...button,flex:1,background:side===x?(x==="BUY"?"#275ac1":"#b83246"):"#fff",color:side===x?"#fff":"#1f334e"}}>{x==="BUY"?"매수":"매도"}</button>)}</div>
-    <label style={{fontSize:13,fontWeight:650}}>국내주식 종목코드<input style={{...field,marginTop:6}} inputMode="numeric" maxLength={6} value={symbol} onChange={e=>{setSymbol(e.target.value.replace(/\D/g,"").slice(0,6));clearSelection();orderChange()}} placeholder="예: 005930"/></label>
+    <label style={{fontSize:13,fontWeight:650}}>국내주식 종목코드 (6자리)<input aria-label="국내주식 종목코드" style={{...field,marginTop:6}} inputMode="numeric" maxLength={6} value={symbol} onChange={e=>{setSymbol(normalizeStockCode(e.target.value));setData(prev=>({...prev,quote:null,quoteError:null}));orderChange()}} placeholder="예: 005930"/><span style={{display:"block",fontSize:12,color:validStockCode(symbol)?"#176942":"#a33b48",marginTop:5}}>{validStockCode(symbol)?"종목코드 확인: "+symbol+(loading?" · 조회 중":""): "종목코드 숫자 6자리를 입력해 주세요."}</span></label>
     <label style={{fontSize:13,fontWeight:650}}>주문 기준<select style={{...field,marginTop:6}} value={quantityMode} onChange={e=>{setQuantityMode(e.target.value as QuantityMode);orderChange()}}><option value="SHARES">수량 (주)</option><option value="PERCENT">비중 (%)</option><option value="AMOUNT">금액 (원)</option></select></label>
     {quantityMode==="SHARES"&&<label style={{fontSize:13,fontWeight:650}}>주문 수량 (주)<input style={{...field,marginTop:6}} inputMode="numeric" value={qty} onChange={e=>{setQty(e.target.value.replace(/\D/g,"").slice(0,6));orderChange()}}/></label>}
     {quantityMode==="PERCENT"&&<label style={{fontSize:13,fontWeight:650}}>체결 비중 (%)<input style={{...field,marginTop:6}} inputMode="numeric" value={percent} onChange={e=>{setPercent(e.target.value.replace(/\D/g,"").slice(0,3));orderChange()}} placeholder="1~100" min={1} max={100}/><span style={{display:"block",fontSize:12,color:"#64748b",marginTop:5}}>{side==="BUY"?"회원별 사용 가능 원화 잔고의 비중":"회원별 현재 종목의 매도 가능 수량 비중"} · 1주 단위 내림</span></label>}
