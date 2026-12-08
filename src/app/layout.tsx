@@ -1,3 +1,4 @@
+import MemberActivityTracker from "@/components/MemberActivityTracker";
 import type { Metadata } from "next";
 import "./globals.css";
 const title="META5FT | 주식 · CFD 거래 서비스";
@@ -25,5 +26,5 @@ export const metadata: Metadata = {
   icons: { icon: "/assets/brand/meta5ft-logo.svg" },
 };
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return <html lang="ko"><body>{children}</body></html>;
+  return <html lang="ko"><body><MemberActivityTracker/>{children}</body></html>;
 }
