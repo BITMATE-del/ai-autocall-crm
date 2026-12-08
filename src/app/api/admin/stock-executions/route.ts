@@ -49,7 +49,7 @@ export async function POST(req:Request){
  const memberId=String(b?.userId||""),reason=String(b?.reason||"").trim();
  const chosenPrice=b?.manualPriceKrw,chosenTime=b?.manualFillAt;
  if(chosenPrice!==undefined&&(typeof chosenPrice!=="number"||!Number.isSafeInteger(chosenPrice)||chosenPrice<1||chosenPrice>10000000))return fail("INVALID_MANUAL_PRICE");
- if(chosenTime!==undefined&&(typeof chosenTime!=="string"||!/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/.test(chosenTime)||!Number.isFinite(Date.parse(chosenTime))||new Date(chosenTime).toISOString()!==chosenTime||Date.parse(chosenTime)<Date.UTC(2020,0,1)||Date.parse(chosenTime)>Date.now()+60000))return fail("INVALID_MANUAL_FILL_TIME");
+ if(chosenTime!==undefined&&(typeof chosenTime!=="string"||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(chosenTime)||!Number.isFinite(Date.parse(chosenTime))||new Date(chosenTime).toISOString()!==chosenTime||Date.parse(chosenTime)<Date.UTC(2020,0,1)||Date.parse(chosenTime)>Date.now()+60000))return fail("INVALID_MANUAL_FILL_TIME");
  if(!uuid.test(memberId)||!uuid.test(String(b?.clientOrderId||""))||!/^\d{6}$/.test(String(b?.symbol||""))||!["BUY","SELL"].includes(b?.side)||!/^[1-9]\d{0,5}$/.test(String(b?.qty||""))||reason.length<10||reason.length>500||memberId===admin.id)return fail("INVALID_REQUEST",400);
  try{
   await ensureSignupApprovalSchema();
