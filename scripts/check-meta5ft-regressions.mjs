@@ -121,6 +121,15 @@ const checks=[
  ["member logs require HQ role and keep user data scoped",()=>{assert.ok(adminMemberLogsApi.includes("HEADQUARTERS_ONLY"));assert.ok(adminMemberLogsApi.includes("getMemberLogs"));assert.ok(memberLogsQuery.includes("WHERE user_id=$1"));assert.ok(memberLogsQuery.includes("realized_pnl_krw"));assert.ok(memberLogsQuery.includes("netPnl"));assert.ok(memberLogsQuery.includes("km_admin_member_audit"));}],
  ["member login and activity are recorded without blocking login",()=>{assert.ok(loginActivityRoute.includes("recordMemberLogin"));assert.ok(loginActivityRoute.includes("MEMBER_LOGIN_LOG_FAILED"));assert.ok(activitySchema.includes("last_login_at"));assert.ok(activitySchema.includes("last_seen_at"));assert.ok(activityApi.includes("currentUser()"));assert.ok(activityTracker.includes("visibilitychange"));}],
  ["member log navigation leaves existing member controls intact",()=>{assert.ok(adminMemberShell.includes("/admin/member-logs"));assert.ok(adminMemberLogsUi.includes("회원 통합 활동·거래 로그"));assert.ok(adminMemberLogsUi.includes("실현 순손익"));}],
+ ["stock admin and partner accept valid ISO display times",()=>{
+  const iso=new Date("2026-12-08T03:10:51.000Z").toISOString();
+  for(const src of [adminStockExecutionApi,partnerStockExecutionApi]){
+    assert.ok(src.includes(String.raw`/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/`));
+    assert.ok(!src.includes(String.raw`/^\\d{4}`));
+    assert.ok(src.includes("INVALID_MANUAL_FILL_TIME"));
+  }
+  assert.equal(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(iso),true);
+ }],
  ["trade card uses META5FT branding",()=>{assert.match(share,/assets\/brand\/meta5ft-logo\.svg/);assert.doesNotMatch(share,/hfm-korea-original-logo/);}]
 ];
 for(const [name,test] of checks){try{test();console.log("PASS",name)}catch(error){console.error("FAIL",name);throw error}}
