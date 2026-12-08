@@ -51,6 +51,13 @@ const adminGrants=source("src/app/api/admin/stock-events/route.ts");
 const partnerGrants=source("src/app/api/partner/stock-events/route.ts");
 const adminGrantUi=source("src/app/admin/stock-events/page.tsx");
 const partnerGrantUi=source("src/app/partner/stock-events/page.tsx");
+const activitySchema=source("src/lib/member-activity.ts");
+const activityApi=source("src/app/api/member-activity/route.ts");
+const activityTracker=source("src/components/MemberActivityTracker.tsx");
+const loginActivityRoute=source("src/app/api/auth/login/route.ts");
+const adminMemberLogsApi=source("src/app/api/admin/member-logs/route.ts");
+const adminMemberLogsUi=source("src/app/admin/member-logs/page.tsx");
+const adminMemberShell=source("src/app/admin/shell.tsx");
 const checks=[
  ["signup initializes organization schema",()=>assert.match(signup,/export async function register\(input:Signup\)\{await init\(\);await \(await import\("@\/lib\/ensure-organizations"\)\)\.ensureOrganizationSchema\(\)/)],
  ["signup preserves referral attribution and history",()=>{assert.match(signup,/INSERT INTO km_member_attributions/);assert.match(signup,/INSERT INTO km_member_attribution_history/);}],
@@ -102,6 +109,9 @@ const checks=[
  ["admin bulk stock execution accepts numeric inputs",()=>{assert.ok(adminStockExecutionUi.includes(String.raw`/^[0-9]{6}$/`));assert.ok(adminStockExecutionUi.includes(String.raw`/^[1-9]\d*$/`));assert.ok(adminStockExecutionUi.includes(String.raw`replace(/\D/g`));assert.ok(!adminStockExecutionUi.includes(String.raw`\\d`));assert.ok(!adminStockExecutionUi.includes(String.raw`\\D`));}],
  ["stock bulk budgets are enforced at live execution price",()=>{assert.match(stockOrders,/PRICE_MOVED_EXCEEDS_BUDGET/);assert.match(stockOrders,/maxGrossKrw/);assert.match(adminStockExecutionUi,/maxGrossKrw/);assert.match(adminStockExecutionApi,/executeStockOrder/);assert.match(partnerStockExecutionApi,/executeStockOrder/);}],
  ["stock code remains valid after selecting members and switching symbol",()=>{assert.match(adminStockExecutionUi,/normalizeStockCode/);assert.match(adminStockExecutionUi,/validStockCode\(normalizedCode\)/);assert.doesNotMatch(adminStockExecutionUi,/setSymbol\([^\n]+clearSelection\(\)/);assert.match(adminStockExecutionUi,/holding:null/);assert.match(adminStockExecutionUi,/종목코드 확인:/);}],
+ ["member logs require HQ role and keep user data scoped",()=>{assert.match(adminMemberLogsApi,/HEADQUARTERS_ONLY/);assert.match(adminMemberLogsApi,/WHERE user_id=\\$1/);assert.match(adminMemberLogsApi,/realized_pnl_krw/);assert.match(adminMemberLogsApi,/netPnl/);assert.match(adminMemberLogsApi,/km_admin_member_audit/);}],
+ ["member login and activity are recorded without blocking login",()=>{assert.match(loginActivityRoute,/recordMemberLogin/);assert.match(loginActivityRoute,/catch\\(e=>console\\.error/);assert.match(activitySchema,/last_login_at/);assert.match(activitySchema,/last_seen_at/);assert.match(activityApi,/currentUser\\(\\)/);assert.match(activityTracker,/visibilitychange/);}],
+ ["member log navigation leaves existing member controls intact",()=>{assert.match(adminMemberShell,/\\/admin\\/member-logs/);assert.match(adminMemberLogsUi,/회원 통합 활동·거래 로그/);assert.match(adminMemberLogsUi,/실현 순손익/);assert.match(adminMemberLogsUi,/실현 수익/);}],
  ["trade card uses META5FT branding",()=>{assert.match(share,/assets\/brand\/meta5ft-logo\.svg/);assert.doesNotMatch(share,/hfm-korea-original-logo/);}]
 ];
 for(const [name,test] of checks){try{test();console.log("PASS",name)}catch(error){console.error("FAIL",name);throw error}}
