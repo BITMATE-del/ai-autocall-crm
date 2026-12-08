@@ -58,7 +58,16 @@ const loginActivityRoute=source("src/app/api/auth/login/route.ts");
 const adminMemberLogsApi=source("src/app/api/admin/member-logs/route.ts");
 const adminMemberLogsUi=source("src/app/admin/member-logs/page.tsx");
 const adminMemberShell=source("src/app/admin/shell.tsx");
+const partnerMemberLogsApi=source("src/app/api/partner/member-logs/route.ts");
+const partnerMemberLogsPage=source("src/app/partner/member-logs/page.tsx");
+const memberLogsQuery=source("src/lib/member-logs-query.ts");
+const memberLogPermissionApi=source("src/app/api/admin/organization-permissions/route.ts");
+const partnerMemberShell=source("src/components/PartnerShell.tsx");
 const checks=[
+ ["partner member logs require granted permission",()=>{assert.ok(partnerMemberLogsApi.includes('permitted(actor,"MEMBER_ACTIVITY_VIEW")'));assert.ok(partnerMemberLogsApi.includes('actor.role==="ADMIN"'));assert.ok(partnerMemberLogsApi.includes("actor.id,role:actor.role,org:actor.org"));}],
+ ["agent and sub-HQ log lists and details use database scope",()=>{assert.ok(memberLogsQuery.includes("ma.agent_id=$3"));assert.ok(memberLogsQuery.includes("ma.sub_hq_id=$4"));assert.ok(memberLogsQuery.includes("WHERE u.id=$1"));assert.ok(memberLogsQuery.includes("MEMBER_NOT_FOUND_OR_OUT_OF_SCOPE"));assert.ok(memberLogsQuery.includes("NOT EXISTS(SELECT 1 FROM km_organization_members"));}],
+ ["partner log permissions can be delegated and UI stays partner scoped",()=>{assert.ok(partnerMemberShell.includes('href:"/partner/member-logs"'));assert.ok(partnerMemberShell.includes('permission:"MEMBER_ACTIVITY_VIEW"'));assert.ok(partnerMemberLogsPage.includes('scope="partner"'));assert.ok(adminMemberLogsUi.includes('api="/api/"+scope+"/member-logs"'));assert.ok(memberLogPermissionApi.includes('"MEMBER_ACTIVITY_VIEW"].includes(key)'));}],
+
  ["signup initializes organization schema",()=>assert.match(signup,/export async function register\(input:Signup\)\{await init\(\);await \(await import\("@\/lib\/ensure-organizations"\)\)\.ensureOrganizationSchema\(\)/)],
  ["signup preserves referral attribution and history",()=>{assert.match(signup,/INSERT INTO km_member_attributions/);assert.match(signup,/INSERT INTO km_member_attribution_history/);}],
  ["signup invalid referral is user-facing",()=>assert.match(signupRoute,/code==="INVALID_REFERRAL"/)],
