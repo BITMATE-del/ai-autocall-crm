@@ -29,6 +29,8 @@ export async function executeStockOrder(req:Request,userId:string,manual?:{admin
 const symbol=String(b.symbol||""),side=String(b.side||""),qtyStr=String(b.qty||""),orderId=String(b.clientOrderId||"");if(!/^\d{6}$/.test(symbol)||!["BUY","SELL"].includes(side)||!/^[1-9]\d{0,5}$/.test(qtyStr)||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderId))return NextResponse.json({error:"INVALID_ORDER"},{status:400});
 // Price/time overrides are reserved for authorized administrator or partner rescue orders.
 const priceInput=b.manualPriceKrw,fillInput=b.manualFillAt;
+const maxGross=b.maxGrossKrw;
+if(maxGross!==undefined&&(!manual||typeof maxGross!=="number"||!Number.isSafeInteger(maxGross)||maxGross<1||maxGross>10000000000))return NextResponse.json({error:"INVALID_MAX_GROSS"},{status:400});
 if(!manual&&(priceInput!==undefined||fillInput!==undefined))return NextResponse.json({error:"CUSTOM_EXECUTION_FORBIDDEN"},{status:403});
 const customPrice=priceInput===undefined?null:Number(priceInput);
 if(priceInput!==undefined&&(typeof priceInput!=="number"||!Number.isSafeInteger(customPrice)||customPrice!<1||customPrice!>10000000))return NextResponse.json({error:"INVALID_MANUAL_PRICE"},{status:400});
@@ -53,7 +55,9 @@ try{
 let quote:{price:number;provider:string;asOf:string};
 if(customPrice!==null){quote={price:customPrice,provider:"ADMIN_SPECIFIED",asOf:new Date().toISOString()}}
 else{try{quote=await getKrStockQuote(symbol,true)}catch(e){return NextResponse.json({error:e instanceof Error?e.message:"QUOTE_UNAVAILABLE"},{status:503})}}
-const qty=Number(qtyStr),gross=qty*quote.price;if(!Number.isSafeInteger(gross)||gross>10000000000)return NextResponse.json({error:"ORDER_TOO_LARGE"},{status:400});
+const qty=Number(qtyStr),gross=qty*quote.price;
+if(!Number.isSafeInteger(gross)||gross>10000000000)return NextResponse.json({error:"ORDER_TOO_LARGE"},{status:400});
+if(maxGross!==undefined&&gross>maxGross)return NextResponse.json({error:"PRICE_MOVED_EXCEEDS_BUDGET",message:"시세가 변경되어 지정한 금액이나 비중을 초과합니다. 새 시세로 수량을 다시 확인해 주세요.",priceKrw:quote.price,grossKrw:gross,maxGrossKrw:maxGross},{status:409});
 try{await ensureStockTradeSchema();await ensureStockEventSchema();if(manual)await ensureAdminOrderSchema();if(fillTime)await ensureStockFillTimeCorrectionSchema();const restrictions=await getRestrictions(u.id);if(restrictions.stock_trading_blocked)return NextResponse.json({error:"STOCK_TRADING_RESTRICTED",message:"현재 계정의 국내주식 매수·매도 이용이 제한되어 있습니다.",restrictionType:"STOCK"},{status:403});const c=await database().connect();try{await c.query("BEGIN");await c.query("SELECT id FROM km_users WHERE id=$1 FOR UPDATE",[u.id]);if(manual?.scope){
  const live=await actorFor(manual.adminId);
  if(!live?.active||live.role!==manual.scope.role||live.org!==manual.scope.orgId||!(await permitted(live,"STOCK_TRADE_EXECUTION"))){await c.query("ROLLBACK");return NextResponse.json({error:"PERMISSION_DENIED"},{status:403})}
