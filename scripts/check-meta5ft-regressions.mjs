@@ -68,7 +68,15 @@ const memberStockCatalog=source("src/app/api/stocks/catalog/route.ts");
 const fundingVisibilitySchema=source("src/lib/funding-visibility.ts");
 const fundingAdminApi=source("src/app/api/admin/funding/route.ts");
 const fundingAdminPage=source("src/app/admin/funding/page.tsx");
+const memberFundingApi=source("src/app/api/funding/route.ts");
 const checks=[
+ ["archived funding request is absent from member history while wallet ledger remains intact",()=>{
+  assert.ok(memberFundingApi.includes("ensureFundingVisibility()"));
+  assert.ok(memberFundingApi.includes("LEFT JOIN km_funding_admin_visibility v ON v.request_id=f.id"));
+  assert.ok(memberFundingApi.includes("COALESCE(v.hidden,FALSE)=FALSE"));
+  assert.ok(memberFundingApi.includes("WHERE f.user_id=$1"));
+  assert.ok(!memberFundingApi.includes("DELETE FROM km_funding_requests"));
+ }],
  ["HQ funding history hide/restore never modifies original balances or requests",()=>{
   assert.ok(fundingAdminApi.includes('role.rows[0]?.role!=="SUPER_ADMIN"'));
   assert.ok(fundingAdminApi.includes("PENDING_CANNOT_BE_HIDDEN"));
