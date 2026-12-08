@@ -74,15 +74,16 @@ export default function StockExecutions({scope="admin"}:{scope?:"admin"|"partner
   const run=async()=>{while(next<eligible.length){
    const p=eligible[next++],m=p.member;
    const pending=pendingPlans.current[m.id]||(pendingPlans.current[m.id]={clientOrderId:crypto.randomUUID(),qty:p.qty});
-   try{const r=await fetch(api,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({userId:m.id,symbol,side,qty:String(pending.qty),reason:reason.trim(),clientOrderId:pending.clientOrderId,...(priceMode==="CUSTOM"?{manualPriceKrw:specified}:{}),...(selectedTime?{manualFillAt:selectedTime}:{})})});
+   const maxGrossKrw=quantityMode==="AMOUNT"?Number(amountKrw):quantityMode==="PERCENT"&&side==="BUY"?Math.floor(Number(m.balance)*Number(percent)/100):undefined;
+   try{const r=await fetch(api,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({userId:m.id,symbol,side,qty:String(pending.qty),reason:reason.trim(),clientOrderId:pending.clientOrderId,...(maxGrossKrw!==undefined?{maxGrossKrw}:{}),...(priceMode==="CUSTOM"?{manualPriceKrw:specified}:{}),...(selectedTime?{manualFillAt:selectedTime}:{})})});
     const j=await r.json();if(!r.ok)throw Error(j.message||j.error||"체결 실패");
-    results.push({id:m.id,name:m.username,ok:true,detail:j.alreadyProcessed?"기존 체결 확인 · 중복 체결 없음":action+" "+pending.qty+"주 · "+money(j.priceKrw)+"원"});
+    results.push({id:m.id,name:m.username,ok:true,detail:j.alreadyProcessed?"기존 체결 확인 · 중복 체결 없음":action+" "+pending.qty+"주 · 체결가 "+money(j.priceKrw)+"원 · 총 "+money(j.grossKrw)+"원"});
    }catch(e){results.push({id:m.id,name:m.username,ok:false,detail:e instanceof Error?e.message:"체결 결과 확인 필요"})}
   }};
   try{await Promise.all(Array.from({length:Math.min(3,eligible.length)},()=>run()));
    const success=results.filter(x=>x.ok);setOutcomes(results);setSelectedMembers(prev=>prev.filter(m=>!success.some(s=>s.id===m.id)));
    for(const s of success){delete pendingPlans.current[s.id];delete orderIds.current[s.id]}
-   setNotice("처리 완료 "+success.length+"명 · 미처리/확인 필요 "+(results.length-success.length)+"명. 실패 회원만 선택 상태로 남습니다.");
+   setNotice("처리 완료 "+success.length+"명 · 미처리/확인 필요 "+(results.length-success.length)+"명. 미처리 회원은 재조회 후 재확인해 주세요.");
    await load(search,symbol);
   }finally{setBusy(false)}
  }
