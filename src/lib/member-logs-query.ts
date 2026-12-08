@@ -24,7 +24,12 @@ export async function getMemberLogs(req:Request,viewer:MemberLogViewer){
     LEFT JOIN km_krw_wallets w ON w.user_id=u.id
     WHERE NOT EXISTS(SELECT 1 FROM km_admin_roles a WHERE a.user_id=u.id)
     AND NOT EXISTS(SELECT 1 FROM km_organization_members om WHERE om.user_id=u.id AND om.status='ACTIVE')
-    AND ($2='ADMIN' OR EXISTS(SELECT 1 FROM km_member_attributions ma WHERE ma.user_id=u.id AND (($2='AGENT' AND ma.agent_id=$3) OR ($2='SUB_HQ' AND ma.sub_hq_id=$4))))
+    AND ($2='ADMIN' OR EXISTS(SELECT 1 FROM km_member_attributions ma
+      JOIN km_referral_codes rc ON rc.id=ma.referral_code_id
+      WHERE ma.user_id=u.id AND (
+        ($2='AGENT' AND ma.agent_id=$3 AND rc.agent_id=$3 AND rc.organization_id=$4)
+        OR ($2='SUB_HQ' AND ma.sub_hq_id=$4 AND ma.organization_id=$4 AND rc.organization_id=$4)
+      )))
     AND ($1='' OR u.username ILIKE '%'||$1||'%' OR COALESCE(p.legal_name,'') ILIKE '%'||$1||'%' OR u.id::text=$1)
     ORDER BY COALESCE(s.last_seen_at,s.last_login_at,u.created_at) DESC LIMIT 100`,[q,viewer.role,viewer.id,viewer.org]);
    return NextResponse.json({members:r.rows.map(x=>({...x,balance:numeric(x.balance)})),trackingSince:"신규 기능 적용 이후부터 수집",days},{headers:{"Cache-Control":"no-store, private"}});
@@ -35,7 +40,12 @@ export async function getMemberLogs(req:Request,viewer:MemberLogViewer){
    LEFT JOIN km_krw_wallets w ON w.user_id=u.id
    WHERE u.id=$1 AND NOT EXISTS(SELECT 1 FROM km_admin_roles a WHERE a.user_id=u.id)
    AND NOT EXISTS(SELECT 1 FROM km_organization_members om WHERE om.user_id=u.id AND om.status='ACTIVE')
-   AND ($2='ADMIN' OR EXISTS(SELECT 1 FROM km_member_attributions ma WHERE ma.user_id=u.id AND (($2='AGENT' AND ma.agent_id=$3) OR ($2='SUB_HQ' AND ma.sub_hq_id=$4))))`,[id,viewer.role,viewer.id,viewer.org]);
+   AND ($2='ADMIN' OR EXISTS(SELECT 1 FROM km_member_attributions ma
+      JOIN km_referral_codes rc ON rc.id=ma.referral_code_id
+      WHERE ma.user_id=u.id AND (
+        ($2='AGENT' AND ma.agent_id=$3 AND rc.agent_id=$3 AND rc.organization_id=$4)
+        OR ($2='SUB_HQ' AND ma.sub_hq_id=$4 AND ma.organization_id=$4 AND rc.organization_id=$4)
+      )))`,[id,viewer.role,viewer.id,viewer.org]);
   if(!person.rowCount)return NextResponse.json({error:"MEMBER_NOT_FOUND_OR_OUT_OF_SCOPE"},{status:404});
   const timeClause="($2::int=0 OR created_at>=NOW()-($2::int * INTERVAL '1 day'))";
   const [stock,cfd,ledger,activity,audit,stockStats,cfdStats]=await Promise.all([
