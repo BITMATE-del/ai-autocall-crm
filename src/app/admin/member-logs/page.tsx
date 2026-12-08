@@ -9,16 +9,17 @@ const won=(n:number)=>Number(n||0).toLocaleString("ko-KR")+"원";
 const time=(v:string|null)=>v?new Date(v).toLocaleString("ko-KR",{timeZone:"Asia/Seoul",hour12:false}):"기록 없음";
 const pill={border:"1px solid #d7e0ee",borderRadius:7,padding:"9px 13px",background:"white",cursor:"pointer",color:"#233c60",fontWeight:600,fontSize:13};
 const searchStyle={padding:"11px 13px",border:"1px solid #d7e0ee",borderRadius:8,width:"100%",maxWidth:400,fontSize:14,color:"#183350"};
-export default function MemberLogs(){
+export default function MemberLogs({scope="admin"}:{scope?:"admin"|"partner"}){
+ const api="/api/"+scope+"/member-logs";
  const [members,setMembers]=useState<Member[]>([]),[memberId,setMemberId]=useState(""),[query,setQuery]=useState(""),[days,setDays]=useState(30),[filter,setFilter]=useState("ALL"),[detail,setDetail]=useState<Detail|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState("");
  async function loadMembers(q=query){
   setBusy(true);setError("");
-  try{const r=await fetch("/api/admin/member-logs?"+new URLSearchParams({q}),{cache:"no-store"});const j=await r.json();if(!r.ok)throw Error(j.error||"회원 조회 실패");setMembers(j.members||[])}
+  try{const r=await fetch(api+"?"+new URLSearchParams({q}),{cache:"no-store"});const j=await r.json();if(!r.ok)throw Error(j.error||"회원 조회 실패");setMembers(j.members||[])}
   catch(e){setError(e instanceof Error?e.message:"조회 실패")}finally{setBusy(false)}
  }
  async function loadDetail(id:string,period=days){
   setBusy(true);setError("");
-  try{const r=await fetch("/api/admin/member-logs?"+new URLSearchParams({memberId:id,days:String(period)}),{cache:"no-store"});const j=await r.json();if(!r.ok)throw Error(j.error||"회원 로그 조회 실패");setDetail(j);setMemberId(id)}
+  try{const r=await fetch(api+"?"+new URLSearchParams({memberId:id,days:String(period)}),{cache:"no-store"});const j=await r.json();if(!r.ok)throw Error(j.error||"회원 로그 조회 실패");setDetail(j);setMemberId(id)}
   catch(e){setError(e instanceof Error?e.message:"로그 조회 실패")}finally{setBusy(false)}
  }
  useEffect(()=>{const id=new URLSearchParams(window.location.search).get("memberId")||"";if(id){void loadDetail(id,30)}else{void loadMembers("")}},[]);
