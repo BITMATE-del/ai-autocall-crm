@@ -7,7 +7,7 @@ const labels:Record<string,string>={
  MEMBER_FREEZE:"회원 이용정지",MEMBER_UNFREEZE:"회원 정지해제",MEMBER_MEMO:"상담 메모",AGENT_CREATE:"영업자 생성",
  AGENT_EDIT:"영업자 정보수정",AGENT_SUSPEND:"영업자 정지",REFERRAL_ISSUE:"추천코드 발급",REFERRAL_MANAGE:"추천코드 관리",
  PERFORMANCE_VIEW:"실적 조회",SETTLEMENT_VIEW:"정산 조회",PERMISSION_DELEGATE:"권한 위임 관리",ORG_LOG_VIEW:"조직 로그",
- COMMISSION_VIEW:"수익 배분 조회",COMMISSION_POLICY_EDIT:"배분율 설정",WITHDRAW_HOLD_REQUEST:"출금 검토 요청",MEMBER_ACTIVITY_VIEW:"회원 활동 조회"
+ COMMISSION_VIEW:"수익 배분 조회",COMMISSION_POLICY_EDIT:"배분율 설정",WITHDRAW_HOLD_REQUEST:"출금 검토 요청",MEMBER_ACTIVITY_VIEW:"회원 활동·거래 로그 조회"
 };
 export default function PartnerPermissions(){
  const [orgs,setOrgs]=useState<Org[]>([]),[id,setId]=useState(""),[grants,setGrants]=useState<Grant[]>([]);
