@@ -53,22 +53,22 @@ export default function StockExecutions({scope="admin"}:{scope?:"admin"|"partner
  const quantityInput=quantityMode==="SHARES"?qty:quantityMode==="PERCENT"?percent:amountKrw;
  const plans=selectedMembers.map(m=>calculatePlan(m,side,quantityMode,quantityInput,effectivePrice));
  async function submit(){if(busy||selectedMembers.length===0)return;
-  if(!/^\\d{6}$/.test(symbol)){setError("종목코드 6자리를 입력해 주세요.");return}
+  if(!/^\d{6}$/.test(symbol)){setError("종목코드 6자리를 입력해 주세요.");return}
   if(reason.trim().length<10||reason.trim().length>500){setError("실행 사유를 10~500자로 입력해 주세요.");return}
   if(!data.enabled){setError("내부 거래 기능이 비활성화되어 있습니다.");return}
   if(priceMode==="QUOTE"&&(!data.quote||data.quote.marketStatus!=="REGULAR_SESSION")){setError("정규장 시세가 확인되지 않아 시세 체결할 수 없습니다.");return}
   const specified=Number(manualPrice);
-  if(priceMode==="CUSTOM"&&(!/^\\d{1,8}$/.test(manualPrice)||!Number.isSafeInteger(specified)||specified<1||specified>10000000)){setError("지정 단가는 1~10,000,000원 정수로 입력해 주세요.");return}
-  if(!/^[1-9]\\d*$/.test(quantityInput)||(quantityMode==="PERCENT"&&Number(quantityInput)>100)||(quantityMode==="AMOUNT"&&Number(quantityInput)>10000000000)){setError("수량은 정수, 비중은 1~100%, 금액은 1원~100억원으로 입력해 주세요.");return}
+  if(priceMode==="CUSTOM"&&(!/^\d{1,8}$/.test(manualPrice)||!Number.isSafeInteger(specified)||specified<1||specified>10000000)){setError("지정 단가는 1~10,000,000원 정수로 입력해 주세요.");return}
+  if(!/^[1-9]\d*$/.test(quantityInput)||(quantityMode==="PERCENT"&&Number(quantityInput)>100)||(quantityMode==="AMOUNT"&&Number(quantityInput)>10000000000)){setError("수량은 정수, 비중은 1~100%, 금액은 1원~100억원으로 입력해 주세요.");return}
   let selectedTime:string|null=null;
   if(timeMode==="CUSTOM"){const dt=new Date(manualTime);if(!manualTime||!Number.isFinite(dt.getTime())||dt.getTime()<Date.UTC(2020,0,1)||dt.getTime()>Date.now()+60000){setError("표시시각은 2020년 이후부터 현재까지 지정할 수 있습니다.");return}selectedTime=dt.toISOString()}
   const currentPlans=selectedMembers.map(m=>calculatePlan(m,side,quantityMode,quantityInput,effectivePrice));
   const eligible=currentPlans.filter(p=>!p.error),skipped=currentPlans.filter(p=>p.error);
   if(!eligible.length){setOutcomes(skipped.map(p=>({id:p.member.id,name:p.member.username,ok:false,detail:p.error||"체결 불가"})));setError("체결 가능한 회원이 없습니다. 금액·비중과 잔액·보유수량을 확인해 주세요.");return}
   const action=side==="BUY"?"매수":"매도";
-  const preview=eligible.slice(0,12).map(p=>p.member.username+" : "+money(p.qty)+"주 / "+money(p.gross)+"원").join("\\n");
+  const preview=eligible.slice(0,12).map(p=>p.member.username+" : "+money(p.qty)+"주 / "+money(p.gross)+"원").join("\n");
   const note=quantityMode==="PERCENT"?percent+"% 비중":quantityMode==="AMOUNT"?money(amountKrw)+"원 기준":"수량 "+qty+"주";
-  if(!window.confirm("선택 "+selectedMembers.length+"명 중 "+eligible.length+"명 "+action+" 실행\\n방식: "+note+"\\n종목: "+symbol+"\\n체결 단가: "+(priceMode==="CUSTOM"?"관리자 지정":"참고 시세 (실제 주문 시 재확인)")+"\\n표시시각: "+(selectedTime?when(selectedTime):"실제 처리시각")+"\\n\\n회원별 계산 결과\\n"+preview+(eligible.length>12?"\\n외 "+(eligible.length-12)+"명":"")+"\\n\\n제외: "+skipped.length+"명\\n실제 잔액·보유수량은 회원별 서버에서 다시 확인합니다."))return;
+  if(!window.confirm("선택 "+selectedMembers.length+"명 중 "+eligible.length+"명 "+action+" 실행\n방식: "+note+"\n종목: "+symbol+"\n체결 단가: "+(priceMode==="CUSTOM"?"관리자 지정":"참고 시세 (실제 주문 시 재확인)")+"\n표시시각: "+(selectedTime?when(selectedTime):"실제 처리시각")+"\n\n회원별 계산 결과\n"+preview+(eligible.length>12?"\n외 "+(eligible.length-12)+"명":"")+"\n\n제외: "+skipped.length+"명\n실제 잔액·보유수량은 회원별 서버에서 다시 확인합니다."))return;
   setBusy(true);setError("");setNotice("");setOutcomes([]);
   const results:{id:string;name:string;ok:boolean;detail:string}[]=skipped.map(p=>({id:p.member.id,name:p.member.username,ok:false,detail:p.error||"체결 불가"}));let next=0;
   const run=async()=>{while(next<eligible.length){
@@ -112,9 +112,9 @@ export default function StockExecutions({scope="admin"}:{scope?:"admin"|"partner
     <div style={{display:"flex",gap:8}}>{(["BUY","SELL"] as const).map(x=><button type="button" key={x} onClick={()=>{setSide(x);orderChange()}} style={{...button,flex:1,background:side===x?(x==="BUY"?"#275ac1":"#b83246"):"#fff",color:side===x?"#fff":"#1f334e"}}>{x==="BUY"?"매수":"매도"}</button>)}</div>
     <label style={{fontSize:13,fontWeight:650}}>국내주식 종목코드<input style={{...field,marginTop:6}} inputMode="numeric" maxLength={6} value={symbol} onChange={e=>{setSymbol(e.target.value.replace(/\D/g,"").slice(0,6));clearSelection();orderChange()}} placeholder="예: 005930"/></label>
     <label style={{fontSize:13,fontWeight:650}}>주문 기준<select style={{...field,marginTop:6}} value={quantityMode} onChange={e=>{setQuantityMode(e.target.value as QuantityMode);orderChange()}}><option value="SHARES">수량 (주)</option><option value="PERCENT">비중 (%)</option><option value="AMOUNT">금액 (원)</option></select></label>
-    {quantityMode==="SHARES"&&<label style={{fontSize:13,fontWeight:650}}>주문 수량 (주)<input style={{...field,marginTop:6}} inputMode="numeric" value={qty} onChange={e=>{setQty(e.target.value.replace(/\\D/g,"").slice(0,6));orderChange()}}/></label>}
-    {quantityMode==="PERCENT"&&<label style={{fontSize:13,fontWeight:650}}>체결 비중 (%)<input style={{...field,marginTop:6}} inputMode="numeric" value={percent} onChange={e=>{setPercent(e.target.value.replace(/\\D/g,"").slice(0,3));orderChange()}} placeholder="1~100" min={1} max={100}/><span style={{display:"block",fontSize:12,color:"#64748b",marginTop:5}}>{side==="BUY"?"회원별 사용 가능 원화 잔고의 비중":"회원별 현재 종목의 매도 가능 수량 비중"} · 1주 단위 내림</span></label>}
-    {quantityMode==="AMOUNT"&&<label style={{fontSize:13,fontWeight:650}}>회원별 거래 목표금액 (원)<input style={{...field,marginTop:6}} inputMode="numeric" value={amountKrw} onChange={e=>{setAmountKrw(e.target.value.replace(/\\D/g,"").slice(0,11));orderChange()}} placeholder="예: 100000"/><span style={{display:"block",fontSize:12,color:"#64748b",marginTop:5}}>입력 금액을 체결 단가로 나눈 뒤 1주 단위로 내림</span></label>}
+    {quantityMode==="SHARES"&&<label style={{fontSize:13,fontWeight:650}}>주문 수량 (주)<input style={{...field,marginTop:6}} inputMode="numeric" value={qty} onChange={e=>{setQty(e.target.value.replace(/\D/g,"").slice(0,6));orderChange()}}/></label>}
+    {quantityMode==="PERCENT"&&<label style={{fontSize:13,fontWeight:650}}>체결 비중 (%)<input style={{...field,marginTop:6}} inputMode="numeric" value={percent} onChange={e=>{setPercent(e.target.value.replace(/\D/g,"").slice(0,3));orderChange()}} placeholder="1~100" min={1} max={100}/><span style={{display:"block",fontSize:12,color:"#64748b",marginTop:5}}>{side==="BUY"?"회원별 사용 가능 원화 잔고의 비중":"회원별 현재 종목의 매도 가능 수량 비중"} · 1주 단위 내림</span></label>}
+    {quantityMode==="AMOUNT"&&<label style={{fontSize:13,fontWeight:650}}>회원별 거래 목표금액 (원)<input style={{...field,marginTop:6}} inputMode="numeric" value={amountKrw} onChange={e=>{setAmountKrw(e.target.value.replace(/\D/g,"").slice(0,11));orderChange()}} placeholder="예: 100000"/><span style={{display:"block",fontSize:12,color:"#64748b",marginTop:5}}>입력 금액을 체결 단가로 나눈 뒤 1주 단위로 내림</span></label>}
     <label style={{fontSize:13,fontWeight:650}}>체결 단가 방식<select style={{...field,marginTop:6}} value={priceMode} onChange={e=>{setPriceMode(e.target.value as "QUOTE"|"CUSTOM");orderChange()}}><option value="QUOTE">현재 기준 시세</option><option value="CUSTOM">관리자 지정 단가</option></select></label>
     {priceMode==="CUSTOM"&&<label style={{fontSize:13,fontWeight:650}}>지정 체결 단가 (원)<input style={{...field,marginTop:6}} type="number" min="1" max="10000000" step="1" value={manualPrice} onChange={e=>{setManualPrice(e.target.value);orderChange()}} placeholder="예: 65000"/></label>}
     <label style={{fontSize:13,fontWeight:650}}>체결 표시시각<select style={{...field,marginTop:6}} value={timeMode} onChange={e=>{setTimeMode(e.target.value as "NOW"|"CUSTOM");orderChange()}}><option value="NOW">실제 처리시각</option><option value="CUSTOM">관리자 지정시각 (한국시간)</option></select></label>
