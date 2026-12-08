@@ -63,7 +63,17 @@ const partnerMemberLogsPage=source("src/app/partner/member-logs/page.tsx");
 const memberLogsQuery=source("src/lib/member-logs-query.ts");
 const memberLogPermissionApi=source("src/app/api/admin/organization-permissions/route.ts");
 const partnerMemberShell=source("src/components/PartnerShell.tsx");
+const memberStockPage=source("src/app/page.tsx");
+const memberStockCatalog=source("src/app/api/stocks/catalog/route.ts");
 const checks=[
+ ["member stock results display resolved names with their original codes",()=>{
+  assert.ok(memberStockPage.includes("stockHistoryLabel(t.symbol)"));
+  assert.ok(memberStockPage.includes("stockHistoryLabel(o.symbol)"));
+  assert.ok(memberStockPage.includes('found+" ("+code+")"'));
+  assert.ok(memberStockCatalog.includes("requestedCodes"));
+  assert.ok(memberStockCatalog.includes("const names=Object.fromEntries"));
+ }],
+
  ["partner member logs require granted permission",()=>{assert.ok(partnerMemberLogsApi.includes('permitted(actor,"MEMBER_ACTIVITY_VIEW")'));assert.ok(partnerMemberLogsApi.includes('actor.role==="ADMIN"'));assert.ok(partnerMemberLogsApi.includes("actor.id,role:actor.role,org:actor.org"));}],
  ["agent and sub-HQ log lists and details use database scope",()=>{assert.ok(memberLogsQuery.includes("ma.agent_id=$3"));assert.ok(memberLogsQuery.includes("ma.sub_hq_id=$4"));assert.ok(memberLogsQuery.includes("JOIN km_referral_codes rc"));assert.ok(memberLogsQuery.includes("rc.agent_id=$3"));assert.ok(memberLogsQuery.includes("rc.organization_id=$4"));assert.ok(memberLogsQuery.includes("WHERE u.id=$1"));assert.ok(memberLogsQuery.includes("MEMBER_NOT_FOUND_OR_OUT_OF_SCOPE"));assert.ok(memberLogsQuery.includes("NOT EXISTS(SELECT 1 FROM km_organization_members"));}],
  ["partner log permissions can be delegated and UI stays partner scoped",()=>{assert.ok(partnerMemberShell.includes('href:"/partner/member-logs"'));assert.ok(partnerMemberShell.includes('permission:"MEMBER_ACTIVITY_VIEW"'));assert.ok(partnerMemberLogsPage.includes('scope="partner"'));assert.ok(adminMemberLogsUi.includes('api="/api/"+scope+"/member-logs"'));assert.ok(memberLogPermissionApi.includes('"MEMBER_ACTIVITY_VIEW"].includes(key)'));}],
