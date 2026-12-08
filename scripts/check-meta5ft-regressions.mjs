@@ -65,7 +65,23 @@ const memberLogPermissionApi=source("src/app/api/admin/organization-permissions/
 const partnerMemberShell=source("src/components/PartnerShell.tsx");
 const memberStockPage=source("src/app/page.tsx");
 const memberStockCatalog=source("src/app/api/stocks/catalog/route.ts");
+const fundingVisibilitySchema=source("src/lib/funding-visibility.ts");
+const fundingAdminApi=source("src/app/api/admin/funding/route.ts");
+const fundingAdminPage=source("src/app/admin/funding/page.tsx");
 const checks=[
+ ["HQ funding history hide/restore never modifies original balances or requests",()=>{
+  assert.ok(fundingAdminApi.includes('role.rows[0]?.role!=="SUPER_ADMIN"'));
+  assert.ok(fundingAdminApi.includes("PENDING_CANNOT_BE_HIDDEN"));
+  assert.ok(fundingAdminApi.includes("km_funding_admin_visibility_audit"));
+  assert.ok(fundingAdminApi.includes("ON CONFLICT(request_id)"));
+  assert.ok(fundingVisibilitySchema.includes("REFERENCES km_funding_requests(id) ON DELETE RESTRICT"));
+  assert.ok(!fundingAdminApi.includes("DELETE FROM km_funding_requests"));
+  assert.ok(!fundingAdminApi.includes("DELETE FROM km_krw_ledger"));
+  assert.ok(fundingAdminPage.includes("숨긴 내역 보기"));
+  assert.ok(fundingAdminPage.includes("목록 숨김"));
+  assert.ok(fundingAdminPage.includes("복원"));
+ }],
+
  ["member stock results display resolved names with their original codes",()=>{
   assert.ok(memberStockPage.includes("stockHistoryLabel(t.symbol)"));
   assert.ok(memberStockPage.includes("stockHistoryLabel(o.symbol)"));
