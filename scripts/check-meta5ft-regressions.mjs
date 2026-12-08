@@ -69,7 +69,16 @@ const fundingVisibilitySchema=source("src/lib/funding-visibility.ts");
 const fundingAdminApi=source("src/app/api/admin/funding/route.ts");
 const fundingAdminPage=source("src/app/admin/funding/page.tsx");
 const memberFundingApi=source("src/app/api/funding/route.ts");
+const memberStockResultsApi=source("src/app/api/stocks/results/route.ts");
 const checks=[
+ ["member stock results use corrected execution time rather than correction request timestamp",()=>{
+  assert.ok(memberStockResultsApi.includes("ensureStockFillTimeCorrectionSchema()"));
+  assert.ok(memberStockResultsApi.includes("COALESCE(t.corrected_at,o.created_at) AS displayed_at"));
+  assert.ok(memberStockResultsApi.includes("settledAt:t.displayed_at"));
+  assert.ok(memberStockResultsApi.includes("ORDER BY created_at DESC,id DESC LIMIT 1"));
+  assert.ok(!memberStockResultsApi.includes("settledAt:t.created_at"));
+ }],
+
  ["archived funding request is absent from member history while wallet ledger remains intact",()=>{
   assert.ok(memberFundingApi.includes("ensureFundingVisibility()"));
   assert.ok(memberFundingApi.includes("LEFT JOIN km_funding_admin_visibility v ON v.request_id=f.id"));
