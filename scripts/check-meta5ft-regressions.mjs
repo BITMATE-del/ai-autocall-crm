@@ -75,14 +75,14 @@ const correctionVerifier=source("src/lib/cfd-correction-verify.ts");
 const cfdWorker=source("src/app/api/internal/cfd-settle/route.ts");
 const activeCorrection=source("src/lib/cfd-active-overrides.ts");
 const checks=[
- ["CFD close and correction verify share the same verified 1-second historical price",()=>{
+ ["CFD close and correction verify share the same expiry-bounded verified trade",()=>{
   assert.ok(cfd.includes("cryptoSettlement(symbol,expiry,duration)"));
   assert.ok(correctionVerifier.includes("cryptoSettlement(order.symbol,expiry"));
-  assert.ok(preciseCryptoSettlement.includes('interval","1s"'));
-  assert.ok(preciseCryptoSettlement.includes("Number(v[6])<=expiry"));
-  assert.ok(preciseCryptoSettlement.includes("Number(v[6])>=expiry-10000"));
-  assert.ok(!cfd.includes('aggTrades'));
-  assert.ok(!correctionVerifier.includes('aggTrades'));
+  assert.ok(preciseCryptoSettlement.includes("/api/v3/aggTrades"));
+  assert.ok(preciseCryptoSettlement.includes('url.searchParams.set("endTime",String(Math.floor(expiry)))'));
+  assert.ok(!preciseCryptoSettlement.includes('url.searchParams.set("startTime"'));
+  assert.ok(preciseCryptoSettlement.includes("Number((v as {T:number}).T)<=expiry"));
+  assert.ok(preciseCryptoSettlement.includes("Number((v as {T:number}).T)>=expiry-10000"));
   assert.ok(cfdWorker.includes("getActiveSettlementDecision"));
   assert.ok(cfd.includes("getActiveSettlementDecision"));
   assert.ok(activeCorrection.includes('desired!=="WIN"&&desired!=="LOSS"'));
