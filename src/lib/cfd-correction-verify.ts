@@ -5,7 +5,7 @@ export type OriginalCFD={id:string;symbol:string;direction:string;amount_krw:str
 export async function verifyCFDOutcome(order:OriginalCFD){
 if(!["SETTLED","ACTIVE"].includes(order.status))throw Error("ORDER_NOT_ELIGIBLE");
 const expiry=new Date(order.expires_at).getTime();
-if(!Number.isFinite(expiry)||expiry>Date.now()-65000)throw Error("EXPIRY_NOT_VERIFIABLE");
+if(!Number.isFinite(expiry)||expiry>Date.now()-(metalSymbol(order.symbol)?65000:5000))throw Error("EXPIRY_NOT_VERIFIABLE");
 const entry=Number(order.entry_price),amount=Number(order.amount_krw);
 if(!(entry>0)||!Number.isSafeInteger(amount)||amount<=0||!["UP","DOWN"].includes(order.direction))throw Error("INVALID_STORED_ORDER");
 let exit:number,source:string;
