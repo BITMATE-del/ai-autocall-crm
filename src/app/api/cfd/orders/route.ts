@@ -24,7 +24,7 @@ async function settle(userId:string){
  settlementRetryAt.set(userId,Date.now()+2500);
  const work=(async()=>{
  await ensureCFDActiveOverrides();const pending=await database().query("SELECT id,symbol,direction,duration_minutes,entry_price,amount_krw,EXTRACT(EPOCH FROM expires_at)*1000 AS expiry FROM km_cfd_orders WHERE user_id=$1 AND status='ACTIVE' AND expires_at<=NOW() ORDER BY expires_at LIMIT 8",[userId]);
- await Promise.all(pending.rows.map(async (o)=>{try{const exit=await closing(o.symbol,Number(o.expiry),Number(o.duration_minutes));const c=await database().connect();try{await c.query("BEGIN");const claim=await c.query("SELECT * FROM km_cfd_orders WHERE id=$1 AND user_id=$2 FOR UPDATE",[o.id,userId]);if(claim.rows[0]?.status!=="ACTIVE"){await c.query("ROLLBACK");continue}const t=claim.rows[0],entry=Number(t.entry_price),win=t.direction==="UP"?exit>entry:exit<entry,draw=exit===entry,amount=Number(t.amount_krw);
+ await Promise.all(pending.rows.map(async (o)=>{try{const exit=await closing(o.symbol,Number(o.expiry),Number(o.duration_minutes));const c=await database().connect();try{await c.query("BEGIN");const claim=await c.query("SELECT * FROM km_cfd_orders WHERE id=$1 AND user_id=$2 FOR UPDATE",[o.id,userId]);if(claim.rows[0]?.status!=="ACTIVE"){await c.query("ROLLBACK");return}const t=claim.rows[0],entry=Number(t.entry_price),win=t.direction==="UP"?exit>entry:exit<entry,draw=exit===entry,amount=Number(t.amount_krw);
 const base={result:draw?"DRAW":win?"WIN":"LOSS",payout:draw?amount:win?Math.floor(amount*1.95):0,source:"MARKET_CANDLE"};
 const decision=await getActiveSettlementDecision(c,t,base);
 if(decision.applied!=="AUTO"){
