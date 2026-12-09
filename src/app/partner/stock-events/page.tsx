@@ -17,7 +17,7 @@ export default function StockEvents(){
    if(!r.ok){
     const detail:Record<string,string>={
      EVENT_SHARES_ALREADY_USED_REVIEW_REQUIRED:"이미 매도된 이벤트 주식이 있어 자동으로 회수할 수 없습니다.",
-     EVENT_POSITION_ADJUSTED_MANUAL_REVIEW_REQUIRED:"이벤트 지급 이후 관리자 보유수량 정정 내역이 있어 검토가 필요합니다.",
+     EVENT_POSITION_ADJUSTED_MANUAL_REVIEW_REQUIRED:"관리자가 보정한 주식 수량이 거래기록과 일치하는지 확인이 필요합니다.",EVENT_POSITION_LEDGER_REVIEW_REQUIRED:"관리자 수량 보정 후 현재 잔고가 실제 매수·매도 및 지급내역과 일치하지 않아 회수할 수 없습니다.",
      INSUFFICIENT_SHARES_FOR_REVERSAL:"회원 보유주식이 지급수량보다 적어 회수할 수 없습니다.",
      EVENT_COST_BASIS_REVIEW_REQUIRED:"회원 보유주식의 원가가 지급원가보다 작아 확인이 필요합니다.",
      ALREADY_REVERSED:"이미 회수 완료된 지급입니다.",
