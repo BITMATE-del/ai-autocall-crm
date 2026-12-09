@@ -54,11 +54,17 @@ export async function DELETE(req:Request){
  const already=await c.query("SELECT id FROM km_stock_event_movements WHERE grant_id=$1 AND kind='REVERSAL'",[id]);
  if(already.rowCount){await c.query("ROLLBACK");return error("ALREADY_REVERSED",409)}
  if(Number(g.available_qty)!==Number(g.granted_qty)){await c.query("ROLLBACK");return error("EVENT_SHARES_ALREADY_USED_REVIEW_REQUIRED",409)}
+ // An average-cost edit is not proof that the granted shares were sold.
+ // Quantity edits are only safe to reverse if the current position matches the
+ // full documented trade + grant ledger. Never remove unrelated purchased shares.
  const auditExists=await c.query("SELECT to_regclass('public.km_stock_position_correction_audit') IS NOT NULL AS present");
- if(auditExists.rows[0]?.present){const adjusted=await c.query("SELECT id FROM km_stock_position_correction_audit WHERE user_id=$1 AND symbol=$2 AND created_at >= $3 LIMIT 1",[g.user_id,g.symbol,g.granted_at]);if(adjusted.rowCount){await c.query("ROLLBACK");return error("EVENT_POSITION_ADJUSTED_MANUAL_REVIEW_REQUIRED",409)}}
+ const hasAudit=Boolean(auditExists.rows[0]?.present);
+ let quantityEdited=false;
+ if(hasAudit){
+  const edits=await c.query("SELECT field FROM km_stock_position_correction_audit WHERE user_id=$1 AND symbol=$2 AND created_at >= $3 ORDER BY created_at DESC LIMIT 100",[g.user_id,g.symbol,g.granted_at]);
+  quantityEdited=edits.rows.some((r:{field:string})=>r.field==="QTY");
+ }
 
- // The member row lock serializes this reversal with normal stock buys/sells.
- // Always deduct from the real aggregate position, never merely mark the grant canceled.
  const grantQty=Number(g.granted_qty),grantCost=grantQty*Number(g.unit_cost_krw);
  const position=await c.query("SELECT qty,cost_krw FROM km_stock_positions WHERE user_id=$1 AND symbol=$2 FOR UPDATE",[g.user_id,g.symbol]);
  const current=position.rows[0];const oldQty=Number(current?.qty),oldCost=Number(current?.cost_krw);
@@ -67,6 +73,21 @@ export async function DELETE(req:Request){
  }
  if(!Number.isSafeInteger(oldCost)||oldCost<grantCost){
   await c.query("ROLLBACK");return error("EVENT_COST_BASIS_REVIEW_REQUIRED",409);
+ }
+ if(quantityEdited){
+  // A qty adjustment can be just reconciliation of existing stock orders.
+  // Confirm it did not fabricate free shares before removing the event grant.
+  const fills=await c.query("SELECT side,qty,status FROM km_stock_internal_orders WHERE user_id=$1 AND symbol=$2 FOR SHARE",[g.user_id,g.symbol]);
+  let expectedQty=0;
+  for(const fill of fills.rows){
+   if(fill.status!=="INTERNAL_FILLED"||!(fill.side==="BUY"||fill.side==="SELL")){await c.query("ROLLBACK");return error("EVENT_POSITION_ADJUSTED_MANUAL_REVIEW_REQUIRED",409)}
+   expectedQty+=(fill.side==="BUY"?1:-1)*Number(fill.qty);
+  }
+  const grants=await c.query("SELECT gr.id,gr.granted_qty,EXISTS(SELECT 1 FROM km_stock_event_movements m WHERE m.grant_id=gr.id AND m.kind='REVERSAL') AS reversed FROM km_stock_event_grants gr WHERE gr.user_id=$1 AND gr.symbol=$2 FOR SHARE",[g.user_id,g.symbol]);
+  for(const grant of grants.rows)if(!grant.reversed)expectedQty+=Number(grant.granted_qty);
+  if(!Number.isSafeInteger(expectedQty)||expectedQty!==oldQty){
+   await c.query("ROLLBACK");return error("EVENT_POSITION_LEDGER_REVIEW_REQUIRED",409);
+  }
  }
  const remainingQty=oldQty-grantQty,remainingCost=oldCost-grantCost;
  const p=await c.query("UPDATE km_stock_positions SET qty=$3,cost_krw=$4 WHERE user_id=$1 AND symbol=$2 AND qty=$5 AND cost_krw=$6 RETURNING qty,cost_krw",[g.user_id,g.symbol,remainingQty,remainingCost,oldQty,oldCost]);
