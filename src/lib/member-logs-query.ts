@@ -120,22 +120,3 @@ export async function getMemberLogs(req:Request,viewer:MemberLogViewer){
   },{headers:{"Cache-Control":"no-store, private"}});
  }catch(e){console.error("ADMIN_MEMBER_LOGS_FAILED",e instanceof Error?e.message:"ERROR");return NextResponse.json({error:"MEMBER_LOGS_UNAVAILABLE"},{status:503})}
 }
- ORDER BY symbol LIMIT 60",[id])
-  ]);
-  const s=stockStats.rows[0],c=cfdStats.rows[0];
-  const transactions=[
-   ...stock.rows.map(x=>({id:x.id,kind:"STOCK",event:x.side==="BUY"?"주식 매수":"주식 매도",symbol:x.symbol,detail:x.qty+"주 · "+Number(x.price_krw).toLocaleString("ko-KR")+"원",amount:numeric(x.gross_krw),pnl:x.side==="SELL"&&x.realized_pnl_krw!=null?numeric(x.realized_pnl_krw):null,at:x.created_at})),
-   ...cfd.rows.map(x=>({id:x.id,kind:"CFD",event:"CFD "+(x.direction==="UP"?"상승":"하락"),symbol:x.symbol,detail:x.status==="ACTIVE"?"진행 중":String(x.result||"정산 확인 필요"),amount:numeric(x.amount_krw),pnl:x.status==="SETTLED"&&x.result!=="VOID"?numeric(x.payout_krw)-numeric(x.amount_krw):null,at:x.created_at,settledAt:x.settled_at})),
-   ...ledger.rows.filter(x=>!/^(STOCK_INTERNAL_|CFD_STAKE|CFD_PAYOUT)/.test(String(x.kind))).map(x=>({id:x.id,kind:"WALLET",event:x.kind,symbol:null,detail:"원화 잔액 변동",amount:numeric(x.delta_krw),pnl:null,at:x.created_at})),
-   ...activity.rows.map(x=>({id:x.id,kind:"ACTIVITY",event:x.event==="LOGIN"?"로그인":"화면 활동",symbol:null,detail:x.context||"",amount:null,pnl:null,at:x.created_at})),
-   ...audit.rows.map(x=>({id:x.id,kind:"ADMIN",event:"관리자 "+x.action,symbol:null,detail:"관리자 변경 기록",amount:null,pnl:null,at:x.created_at}))
-  ].sort((a,b)=>new Date(b.at).getTime()-new Date(a.at).getTime()).slice(0,300);
-  const stockProfit=numeric(s.profit),stockLoss=numeric(s.loss),cfdProfit=numeric(c.profit),cfdLoss=numeric(c.loss);
-  return NextResponse.json({
-   member:{...person.rows[0],balance:numeric(person.rows[0].balance)},
-   days,summary:{stockOrders:numeric(s.total),stockBuys:numeric(s.buys),stockSells:numeric(s.sells),cfdOrders:numeric(c.total),cfdActive:numeric(c.active),cfdSettled:numeric(c.settled),stockProfit,stockLoss,cfdProfit,cfdLoss,totalProfit:stockProfit+cfdProfit,totalLoss:stockLoss+cfdLoss,netPnl:stockProfit+cfdProfit-stockLoss-cfdLoss,unverifiedStockSells:numeric(s.unverified)},
-   events:transactions,limits:{events:300,perCategory:150},
-   note:"실현손익만 합산하며 입출금은 손익에서 제외합니다. 과거 로그인 기록은 소급 생성하지 않습니다."
-  },{headers:{"Cache-Control":"no-store, private"}});
- }catch(e){console.error("ADMIN_MEMBER_LOGS_FAILED",e instanceof Error?e.message:"ERROR");return NextResponse.json({error:"MEMBER_LOGS_UNAVAILABLE"},{status:503})}
-}
