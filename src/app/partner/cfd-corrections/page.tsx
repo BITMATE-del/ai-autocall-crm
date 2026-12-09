@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useState} from "react";
+import {createPortal} from "react-dom";
 type Order={id:string;user_id:string;username:string;symbol:string;direction:string;amount_krw:string;entry_price:string;exit_price:string|null;result:string|null;status:string;created_at:string;expires_at:string;correction:{id:string;status:string;requested_result:string}|null};
 type Preview={newResult:string;oldPayoutKrw:number;newPayoutKrw:number;deltaKrw:number;source:string};
 const fmt=(v:string|number|null)=>v==null?"—":Number(v).toLocaleString("ko-KR");
@@ -27,15 +28,15 @@ export default function PartnerCorrections(){
  {message&&<p role="status" style={{margin:"10px 0",color:"#28599b"}}>{message}</p>}
  <div style={{overflowX:"auto",background:"#fff",borderRadius:10,border:"1px solid #dce3ec"}}>
  <table style={{width:"100%",minWidth:750,borderCollapse:"collapse",fontSize:13}}><thead><tr>{["회원","거래 ID","종목 · 방향","금액","거래 상태","판정","관리"].map(k=><th key={k} style={{textAlign:"left",padding:13,borderBottom:"1px solid #dce3ec"}}>{k}</th>)}</tr></thead>
- <tbody>{orders.map(o=><tr key={o.id} style={{borderBottom:"1px solid #edf1f6"}}><td style={{padding:12}}>{o.username}</td><td style={{padding:12}}>{o.id.slice(0,8)}</td><td style={{padding:12}}>{o.symbol} · {o.direction}</td><td style={{padding:12}}>{fmt(o.amount_krw)}원</td><td style={{padding:12}}>{o.status}</td><td style={{padding:12}}>{o.result||"대기"}</td><td style={{padding:12}}><button type="button" onClick={()=>open(o)} style={{...inp,cursor:"pointer"}}>판정보정</button></td></tr>)}</tbody></table>
+ <tbody>{orders.map(o=><tr key={o.id} style={{borderBottom:"1px solid #edf1f6"}}><td style={{padding:12}}>{o.username}</td><td style={{padding:12}}>{o.id.slice(0,8)}</td><td style={{padding:12}}>{o.symbol} · {o.direction}</td><td style={{padding:12}}>{fmt(o.amount_krw)}원</td><td style={{padding:12}}>{o.status}</td><td style={{padding:12}}>{o.result||"대기"}</td><td style={{padding:12}}><button type="button" aria-label={o.username+" 판정보정 열기"} onClick={()=>open(o)} style={{...inp,cursor:"pointer"}}>판정보정</button></td></tr>)}</tbody></table>
  {orders.length===0&&!busy&&!message&&<p style={{padding:20,color:"#64748b"}}>조회된 거래가 없습니다.</p>}</div>
- {selected&&<section style={{marginTop:18,padding:20,maxWidth:750,background:"#fff",border:"1px solid #dce3ec",borderRadius:10}}>
+ {selected&&createPortal(<div role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setSelected(null)}} style={{position:"fixed",inset:0,zIndex:2147483000,background:"rgba(3,8,18,.76)",display:"grid",placeItems:"center",padding:12}}><section role="dialog" aria-modal="true" aria-label="CFD 판정보정" style={{width:"min(100%,600px)",maxHeight:"94dvh",overflowY:"auto",padding:20,background:"#fff",color:"#172338",border:"1px solid #dce3ec",borderRadius:12,boxShadow:"0 20px 70px #0007"}}>
  <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><h2 style={{fontSize:18,fontWeight:800}}>판정보정 · {selected.username}</h2><button type="button" onClick={()=>setSelected(null)}>닫기 ✕</button></div>
  <p style={{fontSize:13,color:"#64748b",lineHeight:1.8,margin:"12px 0"}}>{selected.symbol} · {selected.direction} · {fmt(selected.amount_krw)}원<br/>거래 ID: {selected.id}<br/>현재 판정: {selected.result||selected.status}</p>
  <div style={{display:"grid",gap:12}}><label>판정<select value={mode} onChange={e=>{setMode(e.target.value);setPreview(null)}} style={{...inp,display:"block",width:"100%",marginTop:6}}>{["AUTO","WIN","LOSS","VOID"].map(v=><option key={v}>{v}</option>)}</select></label>
- <label>정정 사유<textarea value={reason} onChange={e=>{setReason(e.target.value);setPreview(null)}} rows={2} maxLength={2000} placeholder="정정 내용을 입력하세요" style={{...inp,width:"100%",marginTop:6}}/></label>
+ <label>정정 사유 <span style={{fontSize:12,color:"#64748b"}}>(진행 중 5자 이상 · 정산 후 10자 이상)</span><textarea value={reason} onChange={e=>{setReason(e.target.value);setPreview(null)}} rows={2} maxLength={2000} placeholder="정정 내용을 입력하세요" style={{...inp,width:"100%",marginTop:6}}/></label>
  {preview&&<div style={{background:"#f2f6fc",padding:13,borderRadius:9,fontSize:13}}>확인된 판정: <strong>{preview.newResult}</strong><div>정산 차액: <strong>{fmt(preview.deltaKrw)}원</strong></div></div>}
  {selected.status==="ACTIVE"?<button type="button" disabled={busy||reason.trim().length<5} onClick={()=>void apply(false)} style={{padding:12,borderRadius:8,background:"#3468ba",color:"#fff",fontWeight:750}}>보정 예약 저장</button>:selected.status==="SETTLED"?<button type="button" disabled={busy||reason.trim().length<10} onClick={()=>void apply(!preview)} style={{padding:12,borderRadius:8,background:"#3468ba",color:"#fff",fontWeight:750}}>{preview?"판정보정 저장":"정산 차액 확인"}</button>:<p>진행 중 또는 종료된 거래만 보정할 수 있습니다.</p>}
- </div></section>}
+ </div></section></div>,document.body)}
  </main>
 }
