@@ -78,7 +78,21 @@ const adminSupportApi=source("src/app/api/admin/support/route.ts");
 const partnerSupportApi=source("src/app/api/partner/support/route.ts");
 const adminSupportUi=source("src/app/admin/support/page.tsx");
 const partnerSupportUi=source("src/app/partner/support/page.tsx");
+const hqCfdCorrectionUi=source("src/app/admin/cfd-corrections/page.tsx");
+const partnerCfdCorrectionUi=source("src/app/partner/cfd-corrections/page.tsx");
 const checks=[
+ ["CFD correction buttons show an accessible dialog in HQ and partner portals",()=>{
+   for(const page of [hqCfdCorrectionUi,partnerCfdCorrectionUi]){
+    assert.ok(page.includes('createPortal('));
+    assert.ok(page.includes('document.body)'));
+    assert.ok(page.includes('role="dialog"'));
+    assert.ok(page.includes('onClick={()=>open(o)}'));
+    assert.ok(page.includes('zIndex:2147483000'));
+   }
+   assert.ok(hqCfdCorrectionUi.includes('사유 5자 이상'));
+   assert.ok(partnerCfdCorrectionUi.includes('정산 후 10자 이상'));
+ }],
+
  ["support inquiries show registered name beside ID for headquarters and authorized partners",()=>{
   assert.ok(adminSupportApi.includes("p.legal_name FROM km_support_tickets"));
   assert.ok(partnerSupportApi.includes("p.legal_name FROM km_support_tickets"));
