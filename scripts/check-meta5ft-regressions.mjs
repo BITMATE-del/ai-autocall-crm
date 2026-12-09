@@ -75,6 +75,15 @@ const correctionVerifier=source("src/lib/cfd-correction-verify.ts");
 const cfdWorker=source("src/app/api/internal/cfd-settle/route.ts");
 const activeCorrection=source("src/lib/cfd-active-overrides.ts");
 const checks=[
+ ["CFD maturity result settlement is deduplicated, batched and not held for 30 seconds",()=>{
+  assert.ok(cfd.includes("settlementInFlight"));
+  assert.ok(cfd.includes("Date.now()+2500"));
+  assert.ok(cfd.includes("ORDER BY expires_at LIMIT 8"));
+  assert.ok(cfd.includes("Promise.all(pending.rows.map(async"));
+  assert.ok(cfdPage.includes("setInterval(()=>void refresh(),3000)"));
+  assert.ok(!cfdPage.includes("if(ready&&active.some(t=>t.endAt<=now))void refresh()"));
+ }],
+
  ["CFD close and correction verify share the same expiry-bounded verified trade",()=>{
   assert.ok(cfd.includes("cryptoSettlement(symbol,expiry,duration)"));
   assert.ok(correctionVerifier.includes("cryptoSettlement(order.symbol,expiry"));
