@@ -1,3 +1,4 @@
+import {cryptoSettlement} from "@/lib/cfd-crypto-settlement";
 import {getRestrictions} from "@/lib/member-restrictions";
 import {ensurePurchaseCorrectionSchema} from "@/lib/purchase-correction";
 import {ensureCFDActiveOverrides,getActiveSettlementDecision} from "@/lib/cfd-active-overrides";
@@ -12,23 +13,9 @@ let setup:Promise<void>|undefined;
 async function ensure(){await init();if(!setup)setup=(async()=>{await database().query("CREATE TABLE IF NOT EXISTS km_krw_wallets(user_id UUID PRIMARY KEY REFERENCES km_users(id), balance BIGINT NOT NULL DEFAULT 0 CHECK(balance>=0),updated_at TIMESTAMPTZ DEFAULT NOW())");await database().query("CREATE TABLE IF NOT EXISTS km_cfd_orders(id UUID PRIMARY KEY,user_id UUID NOT NULL REFERENCES km_users(id),request_id UUID NOT NULL, symbol TEXT NOT NULL,direction TEXT NOT NULL,duration_minutes INTEGER NOT NULL,amount_krw BIGINT NOT NULL,entry_price NUMERIC(24,10) NOT NULL,exit_price NUMERIC(24,10),status TEXT NOT NULL DEFAULT 'ACTIVE',result TEXT,payout_krw BIGINT,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),expires_at TIMESTAMPTZ NOT NULL,settled_at TIMESTAMPTZ, UNIQUE(user_id,request_id))");await database().query("DROP INDEX IF EXISTS km_cfd_one_active_per_member");await database().query("CREATE TABLE IF NOT EXISTS km_krw_ledger(id UUID PRIMARY KEY,user_id UUID NOT NULL REFERENCES km_users(id),order_id UUID REFERENCES km_cfd_orders(id),kind TEXT NOT NULL,delta_krw BIGINT NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),UNIQUE(order_id,kind))")})().catch(e=>{setup=undefined;throw e});await setup}
 async function price(symbol:string){if(metalSymbol(symbol)){if(process.env.KM_METALS_TRADING_ENABLED!=="true")throw Error("METALS_TRADING_NOT_APPROVED");return (await metalEntryQuote(symbol)).price}if(!symbols.has(symbol))throw Error("UNSUPPORTED_SYMBOL");const r=await fetch("https://data-api.binance.vision/api/v3/ticker/price?symbol="+symbol,{cache:"no-store",signal:AbortSignal.timeout(6000)});if(!r.ok)throw Error("PRICE_UNAVAILABLE");const j=await r.json();const n=Number(j.price);if(!Number.isFinite(n)||n<=0)throw Error("PRICE_UNAVAILABLE");return n}
 async function closing(symbol:string,expiry:number,duration:number){
- if(duration===30){
-  if(metalSymbol(symbol))throw Error("GOLD_SUBMINUTE_FEED_UNAVAILABLE");
-  if(!symbols.has(symbol))throw Error("UNSUPPORTED_SYMBOL");
-  if(Date.now()<expiry+5000)throw Error("CANDLE_PENDING");
-  const u=new URL("https://data-api.binance.vision/api/v3/aggTrades");
-  u.searchParams.set("symbol",symbol);
-  u.searchParams.set("endTime",String(expiry));u.searchParams.set("limit","1000");
-  const r=await fetch(u,{cache:"no-store",signal:AbortSignal.timeout(6000)});
-  if(!r.ok)throw Error("TRADE_TICK_UNAVAILABLE");
-  const rows:unknown=await r.json();
-  if(!Array.isArray(rows))throw Error("TRADE_TICK_UNAVAILABLE");
-  const valid=rows.filter((x):x is {T:number;p:string}=>typeof x==="object"&&x!==null&&Number.isFinite(Number((x as {T?:unknown}).T))&&Number((x as {T:number}).T)<=expiry&&Number((x as {T:number}).T)>=expiry-10000).sort((a,b)=>b.T-a.T);
-  const best=valid[0];if(!best||expiry-best.T>10000)throw Error("SETTLEMENT_TICK_PENDING");
-  const price=Number(best.p);if(!(price>0))throw Error("INVALID_SETTLEMENT");
-  return price;
- }
- if(metalSymbol(symbol))return metalSettlement(symbol,expiry);const start=Math.floor((expiry-1)/60000)*60000-60000;const u=new URL("https://data-api.binance.vision/api/v3/klines");u.searchParams.set("symbol",symbol);u.searchParams.set("interval","1m");u.searchParams.set("startTime",String(start));u.searchParams.set("limit","2");const r=await fetch(u,{cache:"no-store",signal:AbortSignal.timeout(6000)});if(!r.ok)throw Error("CANDLE_UNAVAILABLE");const rows=await r.json();const candidates=rows.filter((row:unknown[])=>Number(row[6])<=expiry&&Number(row[6])<=Date.now()).sort((a:unknown[],b:unknown[])=>Number(b[6])-Number(a[6]));const bar=candidates[0];if(!bar||expiry-Number(bar[6])>60000)throw Error("CANDLE_PENDING");const settled=Number(bar[4]);if(!(settled>0))throw Error("INVALID_SETTLEMENT");return settled}
+ if(metalSymbol(symbol))return metalSettlement(symbol,expiry);
+ return (await cryptoSettlement(symbol,expiry,duration)).exit;
+}
 const settlementRetryAt=new Map<string,number>();
 async function settle(userId:string){if((settlementRetryAt.get(userId)||0)>Date.now())return;settlementRetryAt.set(userId,Date.now()+30000);await ensureCFDActiveOverrides();const pending=await database().query("SELECT id,symbol,direction,duration_minutes,entry_price,amount_krw,EXTRACT(EPOCH FROM expires_at)*1000 AS expiry FROM km_cfd_orders WHERE user_id=$1 AND status='ACTIVE' AND expires_at<=NOW() ORDER BY expires_at LIMIT 2",[userId]);for(const o of pending.rows){try{const exit=await closing(o.symbol,Number(o.expiry),Number(o.duration_minutes));const c=await database().connect();try{await c.query("BEGIN");const claim=await c.query("SELECT * FROM km_cfd_orders WHERE id=$1 AND user_id=$2 FOR UPDATE",[o.id,userId]);if(claim.rows[0]?.status!=="ACTIVE"){await c.query("ROLLBACK");continue}const t=claim.rows[0],entry=Number(t.entry_price),win=t.direction==="UP"?exit>entry:exit<entry,draw=exit===entry,amount=Number(t.amount_krw);
 const base={result:draw?"DRAW":win?"WIN":"LOSS",payout:draw?amount:win?Math.floor(amount*1.95):0,source:"MARKET_CANDLE"};
