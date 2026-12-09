@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useState} from "react";
-type Ticket={id:string;category:string;message:string;reply:string|null;created_at:string;username:string};
+type Ticket={id:string;category:string;message:string;reply:string|null;created_at:string;username:string;legal_name:string|null};
 export default function PartnerSupport(){
  const [rows,setRows]=useState<Ticket[]>([]),[selected,setSelected]=useState<Ticket|null>(null),[reply,setReply]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false);
  async function load(){try{const r=await fetch("/api/partner/support",{cache:"no-store"});const j=await r.json();if(!r.ok)throw Error(j.error);setRows(j.tickets||[]);setError("")}catch(e){setError(String(e))}}
