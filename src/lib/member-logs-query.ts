@@ -68,7 +68,8 @@ export async function getMemberLogs(req:Request,viewer:MemberLogViewer){
     COALESCE(SUM(GREATEST(COALESCE(payout_krw,0)-amount_krw,0)) FILTER(WHERE status='SETTLED' AND result<>'VOID'),0)::bigint AS profit,
     COALESCE(SUM(GREATEST(amount_krw-COALESCE(payout_krw,0),0)) FILTER(WHERE status='SETTLED' AND result<>'VOID'),0)::bigint AS loss
     FROM km_cfd_orders WHERE user_id=$1 AND ${timeClause}`,[id,days]),
-   db.query("SELECT symbol,qty,cost_krw FROM km_stock_positions WHERE user_id=$1 AND qty>0 AND symbol ~ '^[0-9]{6}
+   db.query("SELECT symbol,qty,cost_krw FROM km_stock_positions WHERE user_id=$1 AND qty>0 AND symbol ~ '^[0-9]{6}$' ORDER BY symbol LIMIT 60",[id])
+  ]);
   // Open stock positions are never realized P&L. Evaluate against fresh reference
   // quotes separately; do not substitute average cost or last execution on outage.
   const held=holdings.rows as {symbol:string;qty:string;cost_krw:string}[];
