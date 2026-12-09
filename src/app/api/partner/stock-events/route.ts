@@ -57,11 +57,25 @@ export async function DELETE(req:Request){
  const auditExists=await c.query("SELECT to_regclass('public.km_stock_position_correction_audit') IS NOT NULL AS present");
  if(auditExists.rows[0]?.present){const adjusted=await c.query("SELECT id FROM km_stock_position_correction_audit WHERE user_id=$1 AND symbol=$2 AND created_at >= $3 LIMIT 1",[g.user_id,g.symbol,g.granted_at]);if(adjusted.rowCount){await c.query("ROLLBACK");return error("EVENT_POSITION_ADJUSTED_MANUAL_REVIEW_REQUIRED",409)}}
 
- const p=await c.query("UPDATE km_stock_positions SET qty=qty-$3,cost_krw=cost_krw-$4 WHERE user_id=$1 AND symbol=$2 AND qty>=$3 AND cost_krw>=$4 RETURNING qty",[g.user_id,g.symbol,g.granted_qty,Number(g.granted_qty)*Number(g.unit_cost_krw)]);
- if(!p.rowCount){await c.query("ROLLBACK");return error("INSUFFICIENT_SHARES_FOR_REVERSAL",409)}
- await c.query("UPDATE km_stock_event_grants SET available_qty=0 WHERE id=$1",[id]);
+ // The member row lock serializes this reversal with normal stock buys/sells.
+ // Always deduct from the real aggregate position, never merely mark the grant canceled.
+ const grantQty=Number(g.granted_qty),grantCost=grantQty*Number(g.unit_cost_krw);
+ const position=await c.query("SELECT qty,cost_krw FROM km_stock_positions WHERE user_id=$1 AND symbol=$2 FOR UPDATE",[g.user_id,g.symbol]);
+ const current=position.rows[0];const oldQty=Number(current?.qty),oldCost=Number(current?.cost_krw);
+ if(!current||!Number.isSafeInteger(grantQty)||!Number.isSafeInteger(grantCost)||oldQty<grantQty){
+  await c.query("ROLLBACK");return error("INSUFFICIENT_SHARES_FOR_REVERSAL",409);
+ }
+ if(!Number.isSafeInteger(oldCost)||oldCost<grantCost){
+  await c.query("ROLLBACK");return error("EVENT_COST_BASIS_REVIEW_REQUIRED",409);
+ }
+ const remainingQty=oldQty-grantQty,remainingCost=oldCost-grantCost;
+ const p=await c.query("UPDATE km_stock_positions SET qty=$3,cost_krw=$4 WHERE user_id=$1 AND symbol=$2 AND qty=$5 AND cost_krw=$6 RETURNING qty,cost_krw",[g.user_id,g.symbol,remainingQty,remainingCost,oldQty,oldCost]);
+ if(!p.rowCount){await c.query("ROLLBACK");return error("POSITION_CHANGED_RETRY",409)}
+ const marked=await c.query("UPDATE km_stock_event_grants SET available_qty=0 WHERE id=$1 AND available_qty=granted_qty RETURNING id",[id]);
+ if(!marked.rowCount){await c.query("ROLLBACK");return error("GRANT_CHANGED_RETRY",409)}
+
  await c.query("INSERT INTO km_stock_event_movements(id,grant_id,user_id,symbol,kind,qty_delta,actor_id) VALUES($1,$2,$3,$4,'REVERSAL',$5,$6)",[randomUUID(),id,g.user_id,g.symbol,-Number(g.granted_qty),admin.id]);
- await c.query("COMMIT");return NextResponse.json({ok:true});
+ await c.query("COMMIT");return NextResponse.json({ok:true,status:"REVERSED",reversedQty:grantQty,symbol:g.symbol,remainingQty,remainingCostKrw:remainingCost},{headers:{"Cache-Control":"no-store"}});
  }catch(e){await c.query("ROLLBACK").catch(()=>{});throw e}finally{c.release()}}
  catch(e){console.error("STOCK_EVENT_REVERSAL_FAILED",e);return error("REVERSAL_UNAVAILABLE",503)}
 }
