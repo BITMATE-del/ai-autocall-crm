@@ -74,7 +74,22 @@ const preciseCryptoSettlement=source("src/lib/cfd-crypto-settlement.ts");
 const correctionVerifier=source("src/lib/cfd-correction-verify.ts");
 const cfdWorker=source("src/app/api/internal/cfd-settle/route.ts");
 const activeCorrection=source("src/lib/cfd-active-overrides.ts");
+const adminSupportApi=source("src/app/api/admin/support/route.ts");
+const partnerSupportApi=source("src/app/api/partner/support/route.ts");
+const adminSupportUi=source("src/app/admin/support/page.tsx");
+const partnerSupportUi=source("src/app/partner/support/page.tsx");
 const checks=[
+ ["support inquiries show registered name beside ID for headquarters and authorized partners",()=>{
+  assert.ok(adminSupportApi.includes("p.legal_name FROM km_support_tickets"));
+  assert.ok(partnerSupportApi.includes("p.legal_name FROM km_support_tickets"));
+  assert.ok(adminSupportApi.includes("LEFT JOIN km_member_profiles p ON p.user_id=t.user_id"));
+  assert.ok(partnerSupportApi.includes("LEFT JOIN km_member_profiles p ON p.user_id=t.user_id"));
+  assert.ok(partnerSupportApi.includes("const scope="));
+  assert.ok(adminSupportUi.includes('t.legal_name?.trim()'));
+  assert.ok(partnerSupportUi.includes('t.legal_name?.trim()'));
+  assert.ok(partnerSupportUi.includes('selected.legal_name?.trim()'));
+ }],
+
  ["GOLD CFD settlement does not wait an additional fixed 65 seconds",()=>{
   assert.ok(metalFeed.includes('if(expiry>Date.now()-5000)throw Error("CANDLE_PENDING")'));
   assert.ok(metalFeed.includes('bars.find(x=>x.at+60000<=expiry)'));
