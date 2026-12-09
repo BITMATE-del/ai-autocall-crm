@@ -81,6 +81,16 @@ const partnerSupportUi=source("src/app/partner/support/page.tsx");
 const hqCfdCorrectionUi=source("src/app/admin/cfd-corrections/page.tsx");
 const partnerCfdCorrectionUi=source("src/app/partner/cfd-corrections/page.tsx");
 const checks=[
+ ["CFD headquarters apply always responds and shows validation or API failure within modal",()=>{
+  assert.ok(hqCfdCorrectionUi.includes('setReason("담당자 직접 판정보정")'));
+  assert.ok(hqCfdCorrectionUi.includes('onClick={submitCorrection}'));
+  assert.ok(hqCfdCorrectionUi.includes('disabled={busy} onClick={submitCorrection}'));
+  assert.ok(hqCfdCorrectionUi.includes('role="alert"'));
+  assert.ok(hqCfdCorrectionUi.includes('setFormError("정정 사유를 "+min+"자 이상 입력해 주세요.")'));
+  assert.ok(hqCfdCorrectionUi.includes('selected.status==="SETTLED"&&!preview'));
+  assert.ok(hqCfdCorrectionUi.includes('void call(true);return'));
+  assert.ok(hqCfdCorrectionUi.includes('진행 중 판정보정 저장 실패'));
+ }],
  ["CFD correction buttons show an accessible dialog in HQ and partner portals",()=>{
    for(const page of [hqCfdCorrectionUi,partnerCfdCorrectionUi]){
     assert.ok(page.includes('createPortal('));
