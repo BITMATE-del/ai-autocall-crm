@@ -87,7 +87,7 @@ export async function metalCurrent(symbol:string){
  return {price:bar.close,timestamp:bar.at+60000,source:"TWELVE_DATA_1MIN_CLOSED",symbol:metalSymbol(symbol)};
 }
 export async function metalSettlement(symbol:string,expiry:number){
- if(expiry>Date.now()-65000)throw Error("CANDLE_PENDING");
+ if(expiry>Date.now()-5000)throw Error("CANDLE_PENDING");
  // Recent expiries use the same shared 120-minute window as entry quotes.
  // Historical expiries use rounded 30-minute windows, never per-order URLs.
  const bars=await metalCandles(symbol,expiry-6*60000,expiry);
