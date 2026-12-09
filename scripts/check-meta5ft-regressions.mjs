@@ -85,8 +85,8 @@ const checks=[
   assert.ok(!correctionVerifier.includes('aggTrades'));
   assert.ok(cfdWorker.includes("getActiveSettlementDecision"));
   assert.ok(cfd.includes("getActiveSettlementDecision"));
-  assert.ok(activeCorrection.includes('desired==="WIN"'));
-  assert.ok(activeCorrection.includes('desired==="LOSS"'));
+  assert.ok(activeCorrection.includes('desired!=="WIN"&&desired!=="LOSS"'));
+  assert.ok(activeCorrection.includes('desired==="WIN"?Math.floor(amount*1.95):0'));
  }],
 
  ["member stock results use corrected execution time rather than correction request timestamp",()=>{
