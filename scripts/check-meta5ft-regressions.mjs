@@ -75,6 +75,11 @@ const correctionVerifier=source("src/lib/cfd-correction-verify.ts");
 const cfdWorker=source("src/app/api/internal/cfd-settle/route.ts");
 const activeCorrection=source("src/lib/cfd-active-overrides.ts");
 const checks=[
+ ["GOLD CFD settlement does not wait an additional fixed 65 seconds",()=>{
+  assert.ok(metalFeed.includes('if(expiry>Date.now()-5000)throw Error("CANDLE_PENDING")'));
+  assert.ok(metalFeed.includes('bars.find(x=>x.at+60000<=expiry)'));
+  assert.ok(correctionVerifier.includes('expiry>Date.now()-5000'));
+ }],
  ["CFD maturity result settlement is deduplicated, batched and not held for 30 seconds",()=>{
   assert.ok(cfd.includes("settlementInFlight"));
   assert.ok(cfd.includes("Date.now()+2500"));
