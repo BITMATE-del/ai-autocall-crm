@@ -70,7 +70,25 @@ const fundingAdminApi=source("src/app/api/admin/funding/route.ts");
 const fundingAdminPage=source("src/app/admin/funding/page.tsx");
 const memberFundingApi=source("src/app/api/funding/route.ts");
 const memberStockResultsApi=source("src/app/api/stocks/results/route.ts");
+const preciseCryptoSettlement=source("src/lib/cfd-crypto-settlement.ts");
+const correctionVerifier=source("src/lib/cfd-correction-verify.ts");
+const cfdWorker=source("src/app/api/internal/cfd-settle/route.ts");
+const activeCorrection=source("src/lib/cfd-active-overrides.ts");
 const checks=[
+ ["CFD close and correction verify share the same verified 1-second historical price",()=>{
+  assert.ok(cfd.includes("cryptoSettlement(symbol,expiry,duration)"));
+  assert.ok(correctionVerifier.includes("cryptoSettlement(order.symbol,expiry"));
+  assert.ok(preciseCryptoSettlement.includes('interval","1s"'));
+  assert.ok(preciseCryptoSettlement.includes("Number(v[6])<=expiry"));
+  assert.ok(preciseCryptoSettlement.includes("Number(v[6])>=expiry-10000"));
+  assert.ok(!cfd.includes('aggTrades'));
+  assert.ok(!correctionVerifier.includes('aggTrades'));
+  assert.ok(cfdWorker.includes("getActiveSettlementDecision"));
+  assert.ok(cfd.includes("getActiveSettlementDecision"));
+  assert.ok(activeCorrection.includes('desired==="WIN"'));
+  assert.ok(activeCorrection.includes('desired==="LOSS"'));
+ }],
+
  ["member stock results use corrected execution time rather than correction request timestamp",()=>{
   assert.ok(memberStockResultsApi.includes("ensureStockFillTimeCorrectionSchema()"));
   assert.ok(memberStockResultsApi.includes("COALESCE(t.corrected_at,o.created_at) AS displayed_at"));
