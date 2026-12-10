@@ -244,7 +244,7 @@ const checks=[
   }
   assert.equal(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(iso),true);
  }],
- ["trade card uses META5FT branding",()=>{assert.match(share,/assets\\/brand\\/meta5ft-logo\\.svg/);assert.doesNotMatch(share,/hfm-korea-original-logo/);}],
+ ["trade card uses META5FT branding",()=>{assert.ok(share.includes("assets/brand/meta5ft-logo.svg"));assert.doesNotMatch(share,/hfm-korea-original-logo/);}],
  ["GOLD expiry cannot reuse the entry candle as the closing quote",()=>{
   const verify=source("src/lib/cfd-correction-verify.ts"),worker=source("src/app/api/internal/cfd-settle/route.ts");
   assert.match(metalFeed,/SETTLEMENT_CANDLE_PRECEDES_ENTRY/);
