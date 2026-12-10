@@ -1,5 +1,5 @@
 const mapping:Record<string,string>={XAUUSD:"XAU/USD"};
-const freshMs=180000;
+const freshMs=85000;
 export const metalSymbol=(symbol:string)=>mapping[symbol]||null;
 // Deduplicate quote and settlement calls across users in this server instance.
 // No cached value is used once its candle freshness check expires.
@@ -86,13 +86,17 @@ export async function metalCurrent(symbol:string){
  if(now-(bar.at+60000)>freshMs)throw Error("STALE_MINUTE_BAR");
  return {price:bar.close,timestamp:bar.at+60000,source:"TWELVE_DATA_1MIN_CLOSED",symbol:metalSymbol(symbol)};
 }
-export async function metalSettlement(symbol:string,expiry:number){
+export async function metalSettlement(symbol:string,expiry:number,entryAt?:number){
  if(expiry>Date.now()-5000)throw Error("CANDLE_PENDING");
- // Recent expiries use the same shared 120-minute window as entry quotes.
- // Historical expiries use rounded 30-minute windows, never per-order URLs.
+ if(!Number.isFinite(expiry)||expiry<=0)throw Error("INVALID_EXPIRY");
+ // Historical bars are retrieved by the actual expiry minute. We must never
+ // settle against a candle closed before the order was placed, even if a
+ // delayed provider feed still lists it as the last available candle.
  const bars=await metalCandles(symbol,expiry-6*60000,expiry);
  const bar=bars.find(x=>x.at+60000<=expiry);
- if(!bar||expiry-(bar.at+60000)>120000)throw Error("SETTLEMENT_CANDLE_UNAVAILABLE");
+ const candleCloseAt=bar?bar.at+60000:0;
+ if(!bar||expiry-candleCloseAt>=60000)throw Error("SETTLEMENT_CANDLE_PENDING");
+ if(entryAt!==undefined&&(!Number.isFinite(entryAt)||candleCloseAt<=entryAt))throw Error("SETTLEMENT_CANDLE_PRECEDES_ENTRY");
  return bar.close;
 }
 
