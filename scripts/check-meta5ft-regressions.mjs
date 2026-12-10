@@ -114,9 +114,9 @@ const checks=[
   assert.ok(partnerSupportUi.includes('selected.legal_name?.trim()'));
  }],
 
- ["GOLD CFD settlement does not wait an additional fixed 65 seconds",()=>{
-  assert.ok(metalFeed.includes('if(expiry>Date.now()-5000)throw Error("CANDLE_PENDING")'));
-  assert.ok(metalFeed.includes('bars.find(x=>x.at+60000<=expiry)'));
+ ["GOLD settles on its expiry minute with published 1min candle",()=>{
+  assert.ok(metalFeed.includes('Date.now()<targetClose+5000'));
+  assert.ok(metalFeed.includes('bars.find(x=>x.at===targetOpen)'));
   assert.ok(correctionVerifier.includes('expiry>Date.now()-5000'));
  }],
  ["CFD maturity result settlement is deduplicated, batched and not held for 30 seconds",()=>{
@@ -245,19 +245,21 @@ const checks=[
   assert.equal(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(iso),true);
  }],
  ["trade card uses META5FT branding",()=>{assert.ok(share.includes("assets/brand/meta5ft-logo.svg"));assert.doesNotMatch(share,/hfm-korea-original-logo/);}],
- ["GOLD expiry cannot reuse the entry candle as the closing quote",()=>{
+ ["GOLD entry quote is truly live and carries provider timestamp",()=>{
   const verify=source("src/lib/cfd-correction-verify.ts"),worker=source("src/app/api/internal/cfd-settle/route.ts");
-  assert.match(metalFeed,/SETTLEMENT_CANDLE_PRECEDES_ENTRY/);
-  assert.match(metalFeed,/GOLD_FEED_FROZEN_REPEATED_PRICE/);
-  assert.ok(metalFeed.includes("assertGoldFeedProgress(bars,now)"));
-  assert.ok(metalFeed.includes("assertGoldFeedProgress(bars,expiry)"));
-  assert.match(metalFeed,/immutableHistory/);
-  assert.match(metalFeed,/SETTLEMENT_CANDLE_PENDING/);
-  assert.match(metalFeed,/candleCloseAt<=entryAt/);
+  assert.ok(metalFeed.includes('data("quote",{symbol:tv,timezone:"UTC"})'));
+  assert.ok(metalFeed.includes('d?.timestamp'));
+  assert.ok(metalFeed.includes('STALE_GOLD_LIVE_QUOTE'));
+  assert.ok(metalFeed.includes('TWELVE_DATA_LIVE_QUOTE'));
+  assert.ok(metalFeed.includes('SETTLEMENT_CANDLE_PRECEDES_ENTRY'));
+  assert.ok(metalFeed.includes('SETTLEMENT_CANDLE_PENDING'));
+  assert.ok(metalFeed.includes('targetClose<=entryAt'));
+  assert.ok(metalFeed.includes('bars.find(x=>x.at===targetOpen)'));
   assert.ok(cfd.includes("Number(o.entry_at)"));
   assert.ok(verify.includes("order.created_at"));
-  assert.match(worker,/status,created_at,expires_at/);
+  assert.ok(worker.includes("status,created_at,expires_at"));
  }]
+
 ];
 for(const [name,test] of checks){try{test();console.log("PASS",name)}catch(error){console.error("FAIL",name);throw error}}
 console.log(`META5FT regression checks: ${checks.length} passed`);
