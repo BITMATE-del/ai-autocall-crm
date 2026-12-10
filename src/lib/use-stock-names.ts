@@ -21,7 +21,7 @@ async function lookup(codes:string[]):Promise<void>{
  try{await task}finally{pending.delete(key)}
 }
 export function useStockNames(codes:string[]){
- const key=Array.from(new Set(codes.filter(x=>/^\\d{6}$/.test(x)))).sort().join(",");
+ const key=Array.from(new Set(codes.filter(x=>/^\d{6}$/.test(x)))).sort().join(",");
  const [names,setNames]=useState<Record<string,string>>({});
  useEffect(()=>{
   if(!key)return;
