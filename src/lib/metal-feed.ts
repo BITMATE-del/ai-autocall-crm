@@ -89,18 +89,42 @@ function assertGoldFeedProgress(bars:MetalCandle[],cutoff:number){
  * The upstream timestamp is mandatory, so a stale cached price cannot be
  * relabeled as a fresh server-side price.
  */
+function asQuoteTime(v:unknown):number {
+ if(typeof v==="number"&&Number.isFinite(v))return v>=1e12?v*1:v>=1e9?v*1000:NaN;
+ if(typeof v==="string"){
+  const s=v.trim();if(!s)return NaN;
+  if(/^\\d{10,13}$/.test(s)){const n=Number(s);return n>=1e12?n:n*1000}
+  const utc=/[zZ]$|[+-]\\d\\d:?\\d\\d$/.test(s)?s:s.replace(" ","T")+"Z";
+  return Date.parse(utc);
+ }
+ return NaN;
+}
 export async function metalEntryQuote(symbol:string){
  const tv=metalSymbol(symbol);if(!tv)throw Error("UNSUPPORTED_SYMBOL");
  const d=await data("quote",{symbol:tv,timezone:"UTC"});
  const price=Number(d?.close);
- const stamp=Number(d?.timestamp);
- const timestamp=Number.isFinite(stamp)&&stamp>1000000000
-  ?stamp*(stamp>1000000000000?1:1000)
-  :typeof d?.datetime==="string"?Date.parse(d.datetime.replace(" ","T")+"Z"):NaN;
+ if(!Number.isFinite(price)||price<=0)throw Error("INVALID_GOLD_LIVE_QUOTE");
+ // Quote.timestamp refers to the OPENING of the quote's candle; it is NOT
+ // guaranteed to represent when the latest price was received.
+ // last_update_at is the upstream feed-update time (introduced Apr 2025).
+ const lastUpdateAt=asQuoteTime(d?.last_update_at);
+ let timestamp=lastUpdateAt;
+ let source="TWELVE_DATA_LIVE_QUOTE";
+ if(!Number.isFinite(timestamp)){
+  // Older quote responses may omit last_update_at. Cross-check against
+  // an actual recently completed minute candle instead of trusting
+  // the quote's day/candle-opening timestamp.
+  const now=Date.now();
+  const bars=await metalCandles(symbol,now-12*60000,now);
+  const recent=bars.find(x=>x.at+60000<=now);
+  if(!recent||now-(recent.at+60000)>110000)throw Error("STALE_GOLD_MINUTE_FEED");
+  if(Math.abs(price-recent.close)/recent.close>0.015)throw Error("GOLD_QUOTE_CANDLE_MISMATCH");
+  timestamp=recent.at+60000;
+  source="TWELVE_DATA_LIVE_QUOTE_CANDLE_VERIFIED";
+ }
  const age=Date.now()-timestamp;
- if(!Number.isFinite(price)||price<=0||!Number.isFinite(timestamp))throw Error("INVALID_GOLD_LIVE_QUOTE");
- if(age < -15000||age > 60000)throw Error("STALE_GOLD_LIVE_QUOTE");
- return {price,timestamp,source:"TWELVE_DATA_LIVE_QUOTE",symbol:tv};
+ if(age< -15000||age>110000)throw Error("STALE_GOLD_LIVE_QUOTE");
+ return {price,timestamp,source,symbol:tv};
 }
 export async function metalCurrent(symbol:string){return metalEntryQuote(symbol)}
 /** For 1-minute OHLC data, the close for the minute CONTAINING the expiry
