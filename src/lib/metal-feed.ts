@@ -43,7 +43,7 @@ async function data(path:string,params:Record<string,string>){
   // recently matured ranges must refresh, otherwise every order sees one close.
   const rangeEnd=params.end_date?Date.parse(params.end_date.endsWith("Z")?params.end_date:params.end_date+"Z"):NaN;
   const immutableHistory=path==="time_series"&&Number.isFinite(rangeEnd)&&rangeEnd<Date.now()-90*60000;
-  const expiry=Date.now()+(path==="time_series"?(immutableHistory?60*60000:15000):60000);
+  const expiry=Date.now()+(path==="quote"?3000:path==="time_series"?(immutableHistory?60*60000:12000):60000);
   feedCache.set(cacheKey,{until:expiry,value:body});
   if(feedCache.size>300){for(const [k,v] of feedCache){if(v.until<Date.now())feedCache.delete(k)}}
   return body;
@@ -85,39 +85,41 @@ function assertGoldFeedProgress(bars:MetalCandle[],cutoff:number){
  for(let i=1;i<recent.length;i++)if(recent[i-1].at-recent[i].at!==60000)throw Error("GOLD_FEED_CANDLE_GAP");
  if(recent.every(b=>b.close===recent[0].close))throw Error("GOLD_FEED_FROZEN_REPEATED_PRICE");
 }
+/** Live GOLD entry quote from the provider quote endpoint (not a completed candle).
+ * The upstream timestamp is mandatory, so a stale cached price cannot be
+ * relabeled as a fresh server-side price.
+ */
 export async function metalEntryQuote(symbol:string){
- const now=Date.now();
- const bars=await metalCandles(symbol,now-30*60000,now);
- const closed=bars.filter(b=>b.at+60000<=now&&now-(b.at+60000)<12*60000);
- const bar=closed[0];
- if(bar&&now-(bar.at+60000)<=freshMs)assertGoldFeedProgress(bars,now);
- if(!bar||now-(bar.at+60000)>freshMs)throw Error("STALE_GOLD_ENTRY_BAR");
- if(closed.length<3||bar.at-closed[closed.length-1].at<2*60000)throw Error("INSUFFICIENT_GOLD_SETTLEMENT_HISTORY");
- return {price:bar.close,timestamp:bar.at+60000,source:"TWELVE_DATA_1MIN_CLOSED",symbol:metalSymbol(symbol)};
+ const tv=metalSymbol(symbol);if(!tv)throw Error("UNSUPPORTED_SYMBOL");
+ const d=await data("quote",{symbol:tv,timezone:"UTC"});
+ const price=Number(d?.close);
+ const stamp=Number(d?.timestamp);
+ const timestamp=Number.isFinite(stamp)&&stamp>1000000000
+  ?stamp*(stamp>1000000000000?1:1000)
+  :typeof d?.datetime==="string"?Date.parse(d.datetime.replace(" ","T")+"Z"):NaN;
+ const age=Date.now()-timestamp;
+ if(!Number.isFinite(price)||price<=0||!Number.isFinite(timestamp))throw Error("INVALID_GOLD_LIVE_QUOTE");
+ if(age < -15000||age > 60000)throw Error("STALE_GOLD_LIVE_QUOTE");
+ return {price,timestamp,source:"TWELVE_DATA_LIVE_QUOTE",symbol:tv};
 }
-export async function metalCurrent(symbol:string){
- const now=Date.now();
- const bars=await metalCandles(symbol,now-12*60000,now);
- // Use only completed 1-minute bars and never treat chart quotes as executable prices.
- const bar=bars.find(x=>x.at+60000<=now);
- if(!bar)throw Error("MINUTE_BAR_UNAVAILABLE");
- if(now-(bar.at+60000)>freshMs)throw Error("STALE_MINUTE_BAR");
- return {price:bar.close,timestamp:bar.at+60000,source:"TWELVE_DATA_1MIN_CLOSED",symbol:metalSymbol(symbol)};
-}
+export async function metalCurrent(symbol:string){return metalEntryQuote(symbol)}
+/** For 1-minute OHLC data, the close for the minute CONTAINING the expiry
+ * is the first candle-close after the actual expiry. The provider must have
+ * published that completed candle before the settlement becomes final.
+ * This can delay settlement by up to ~1 minute, but never uses a candle that
+ * closed before the trade's expiry as if it were a live expiry tick.
+ */
 export async function metalSettlement(symbol:string,expiry:number,entryAt?:number){
- if(expiry>Date.now()-5000)throw Error("CANDLE_PENDING");
  if(!Number.isFinite(expiry)||expiry<=0)throw Error("INVALID_EXPIRY");
- // Historical bars are retrieved by the actual expiry minute. We must never
- // settle against a candle closed before the order was placed, even if a
- // delayed provider feed still lists it as the last available candle.
- const bars=await metalCandles(symbol,expiry-6*60000,expiry);
- const bar=bars.find(x=>x.at+60000<=expiry);
- const candleCloseAt=bar?bar.at+60000:0;
- if(!bar||expiry-candleCloseAt>=60000)throw Error("SETTLEMENT_CANDLE_PENDING");
- // Evaluate contiguous minutes around actual expiry. Missing updates or four
- // exact repeated closes are a data incident, NOT a legitimate DRAW.
- assertGoldFeedProgress(bars,expiry);
- if(entryAt!==undefined&&(!Number.isFinite(entryAt)||candleCloseAt<=entryAt))throw Error("SETTLEMENT_CANDLE_PRECEDES_ENTRY");
+ if(expiry>Date.now()-5000)throw Error("CANDLE_PENDING");
+ const targetOpen=Math.floor((expiry-1)/60000)*60000;
+ const targetClose=targetOpen+60000;
+ if(Date.now()<targetClose+5000)throw Error("SETTLEMENT_CANDLE_PENDING");
+ const bars=await metalCandles(symbol,expiry-8*60000,targetClose);
+ const bar=bars.find(x=>x.at===targetOpen);
+ if(!bar)throw Error("SETTLEMENT_CANDLE_PENDING");
+ if(entryAt!==undefined&&(!Number.isFinite(entryAt)||targetClose<=entryAt))throw Error("SETTLEMENT_CANDLE_PRECEDES_ENTRY");
+ if(!Number.isFinite(bar.close)||bar.close<=0)throw Error("INVALID_GOLD_SETTLEMENT_PRICE");
  return bar.close;
 }
 
