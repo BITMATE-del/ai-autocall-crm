@@ -53,17 +53,19 @@ async function data(path:string,params:Record<string,string>){
 }
 
 type MetalCandle={at:number;close:number};
-export async function metalCandles(symbol:string,start:number,end:number):Promise<MetalCandle[]>{
+export async function metalCandles(symbol:string,start:number,end:number,anchored=false):Promise<MetalCandle[]>{
  const tv=metalSymbol(symbol);if(!tv)throw Error("UNSUPPORTED_SYMBOL");
  const fmt=(t:number)=>new Date(t).toISOString().slice(0,19);
  // All recent entry quotes and expiries share ONE request key instead of
  // generating a distinct upstream request for every member's expiry timestamp.
- const nearNow=end>=Date.now()-90*60000;
+ const nearNow=!anchored&&end>=Date.now()-90*60000;
  const groupMs=30*60000;
  const bucket=Math.floor(end/groupMs)*groupMs;
  const params:Record<string,string>=nearNow
   ?{symbol:tv,interval:"1min",timezone:"UTC",outputsize:"120"}
-  :{symbol:tv,interval:"1min",timezone:"UTC",start_date:fmt(bucket-15*60000),end_date:fmt(bucket+groupMs)};
+  :anchored
+   ?{symbol:tv,interval:"1min",timezone:"UTC",start_date:fmt(start),end_date:fmt(end),outputsize:"30"}
+   :{symbol:tv,interval:"1min",timezone:"UTC",start_date:fmt(bucket-15*60000),end_date:fmt(bucket+groupMs)};
 
  const d=await data("time_series",params);
  if(!Array.isArray(d.values))throw Error("MINUTE_SERIES_UNAVAILABLE");
@@ -139,9 +141,13 @@ export async function metalSettlement(symbol:string,expiry:number,entryAt?:numbe
  const targetOpen=Math.floor((expiry-1)/60000)*60000;
  const targetClose=targetOpen+60000;
  if(Date.now()<targetClose+5000)throw Error("SETTLEMENT_CANDLE_PENDING");
- const bars=await metalCandles(symbol,expiry-8*60000,targetClose);
+ const bars=await metalCandles(symbol,targetOpen-5*60000,targetClose+60000,true);
  const bar=bars.find(x=>x.at===targetOpen);
- if(!bar)throw Error("SETTLEMENT_CANDLE_PENDING");
+ if(!bar){
+  // The provider can publish 1-minute OHLC with a short delay after close.
+  // Keep the original expiry and retry the anchored historical lookup.
+  throw Error("SETTLEMENT_CANDLE_NOT_PUBLISHED");
+ }
  if(entryAt!==undefined&&(!Number.isFinite(entryAt)||targetClose<=entryAt))throw Error("SETTLEMENT_CANDLE_PRECEDES_ENTRY");
  if(!Number.isFinite(bar.close)||bar.close<=0)throw Error("INVALID_GOLD_SETTLEMENT_PRICE");
  return bar.close;
