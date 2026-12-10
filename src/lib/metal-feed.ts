@@ -110,8 +110,8 @@ export async function metalEntryQuote(symbol:string){
  const lastUpdateAt=asQuoteTime(d?.last_update_at);
  let timestamp=lastUpdateAt;
  let source="TWELVE_DATA_LIVE_QUOTE";
- if(!Number.isFinite(timestamp)){
-  // Older quote responses may omit last_update_at. Cross-check against
+ if(!Number.isFinite(timestamp)||Date.now()-timestamp>110000){
+  // Older quote responses may omit last_update_at or return a stale update time. Cross-check against
   // an actual recently completed minute candle instead of trusting
   // the quote's day/candle-opening timestamp.
   const now=Date.now();
