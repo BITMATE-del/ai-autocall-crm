@@ -141,7 +141,7 @@ export async function metalSettlement(symbol:string,expiry:number,entryAt?:numbe
  const targetOpen=Math.floor((expiry-1)/60000)*60000;
  const targetClose=targetOpen+60000;
  if(Date.now()<targetClose+5000)throw Error("SETTLEMENT_CANDLE_PENDING");
- const bars=await metalCandles(symbol,targetOpen-5*60000,Math.min(Date.now(),targetClose+60000),true);
+ const bars=await metalCandles(symbol,targetOpen-5*60000,targetClose,true);
  const bar=bars.find(x=>x.at===targetOpen);
  if(!bar){
   // The provider can publish 1-minute OHLC with a short delay after close.
