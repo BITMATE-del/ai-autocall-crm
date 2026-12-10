@@ -248,6 +248,10 @@ const checks=[
  ["GOLD expiry cannot reuse the entry candle as the closing quote",()=>{
   const verify=source("src/lib/cfd-correction-verify.ts"),worker=source("src/app/api/internal/cfd-settle/route.ts");
   assert.match(metalFeed,/SETTLEMENT_CANDLE_PRECEDES_ENTRY/);
+  assert.match(metalFeed,/GOLD_FEED_FROZEN_REPEATED_PRICE/);
+  assert.match(metalFeed,/assertGoldFeedProgress\\(bars,now\\)/);
+  assert.match(metalFeed,/assertGoldFeedProgress\\(bars,expiry\\)/);
+  assert.match(metalFeed,/immutableHistory/);
   assert.match(metalFeed,/SETTLEMENT_CANDLE_PENDING/);
   assert.match(metalFeed,/candleCloseAt<=entryAt/);
   assert.ok(cfd.includes("Number(o.entry_at)"));
