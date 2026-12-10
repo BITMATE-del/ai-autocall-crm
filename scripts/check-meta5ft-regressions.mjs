@@ -250,8 +250,8 @@ const checks=[
   assert.match(metalFeed,/SETTLEMENT_CANDLE_PRECEDES_ENTRY/);
   assert.match(metalFeed,/SETTLEMENT_CANDLE_PENDING/);
   assert.match(metalFeed,/candleCloseAt<=entryAt/);
-  assert.match(cfd,/Number\\(o\\.entry_at\\)/);
-  assert.match(verify,/order\\.created_at/);
+  assert.ok(cfd.includes("Number(o.entry_at)"));
+  assert.ok(verify.includes("order.created_at"));
   assert.match(worker,/status,created_at,expires_at/);
  }]
 ];
