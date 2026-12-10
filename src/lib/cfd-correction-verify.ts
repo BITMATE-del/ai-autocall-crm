@@ -1,7 +1,7 @@
 import {cryptoSettlement} from "@/lib/cfd-crypto-settlement";
 import {metalSettlement,metalSymbol} from "@/lib/metal-feed";
 const cryptoSymbols=new Set(["BTCUSDT","ETHUSDT","SOLUSDT","XRPUSDT","BNBUSDT","DOGEUSDT"]);
-export type OriginalCFD={id:string;symbol:string;direction:string;amount_krw:string;entry_price:string;exit_price:string|null;result:string|null;payout_krw:string|null;status:string;expires_at:string;duration_minutes?:number};
+export type OriginalCFD={id:string;symbol:string;direction:string;amount_krw:string;entry_price:string;exit_price:string|null;result:string|null;payout_krw:string|null;status:string;expires_at:string;created_at?:string;duration_minutes?:number};
 export async function verifyCFDOutcome(order:OriginalCFD){
 if(!["SETTLED","ACTIVE"].includes(order.status))throw Error("ORDER_NOT_ELIGIBLE");
 const expiry=new Date(order.expires_at).getTime();
@@ -9,7 +9,7 @@ if(!Number.isFinite(expiry)||expiry>Date.now()-5000)throw Error("EXPIRY_NOT_VERI
 const entry=Number(order.entry_price),amount=Number(order.amount_krw);
 if(!(entry>0)||!Number.isSafeInteger(amount)||amount<=0||!["UP","DOWN"].includes(order.direction))throw Error("INVALID_STORED_ORDER");
 let exit:number,source:string;
-if(metalSymbol(order.symbol)){if(Number((order as OriginalCFD & {duration_minutes?:number}).duration_minutes)===30)throw Error("GOLD_SUBMINUTE_FEED_UNAVAILABLE");exit=await metalSettlement(order.symbol,expiry);source="TWELVE_DATA_1MIN";}
+if(metalSymbol(order.symbol)){if(Number((order as OriginalCFD & {duration_minutes?:number}).duration_minutes)===30)throw Error("GOLD_SUBMINUTE_FEED_UNAVAILABLE");exit=await metalSettlement(order.symbol,expiry,order.created_at?new Date(order.created_at).getTime():undefined);source="TWELVE_DATA_1MIN";}
 else{
  const verified=await cryptoSettlement(order.symbol,expiry,Number(order.duration_minutes||3));
  exit=verified.exit;source=verified.source;
