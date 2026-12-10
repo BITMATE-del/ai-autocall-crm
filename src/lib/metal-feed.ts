@@ -141,12 +141,17 @@ export async function metalSettlement(symbol:string,expiry:number,entryAt?:numbe
  const targetOpen=Math.floor((expiry-1)/60000)*60000;
  const targetClose=targetOpen+60000;
  if(Date.now()<targetClose+5000)throw Error("SETTLEMENT_CANDLE_PENDING");
- const bars=await metalCandles(symbol,targetOpen-5*60000,targetClose,true);
- const bar=bars.find(x=>x.at===targetOpen);
+ // First query the exact historical range; some providers omit a candle
+ // on a narrowly bounded window while including it in a larger recent series.
+ let bars=await metalCandles(symbol,targetOpen-5*60000,targetClose,true);
+ let bar=bars.find(x=>x.at===targetOpen);
  if(!bar){
-  // The provider can publish 1-minute OHLC with a short delay after close.
-  // Keep the original expiry and retry the anchored historical lookup.
-  throw Error("SETTLEMENT_CANDLE_NOT_PUBLISHED");
+  const recent=await metalCandles(symbol,targetOpen-60*60000,Date.now());
+  bar=recent.find(x=>x.at===targetOpen);
+  if(!bar){
+   console.error("GOLD_EXPIRY_CANDLE_NOT_FOUND",{targetOpen:new Date(targetOpen).toISOString(),anchoredLatest:bars[0]?.at?new Date(bars[0].at).toISOString():null,recentLatest:recent[0]?.at?new Date(recent[0].at).toISOString():null});
+   throw Error("SETTLEMENT_CANDLE_NOT_PUBLISHED");
+  }
  }
  if(entryAt!==undefined&&(!Number.isFinite(entryAt)||targetClose<=entryAt))throw Error("SETTLEMENT_CANDLE_PRECEDES_ENTRY");
  if(!Number.isFinite(bar.close)||bar.close<=0)throw Error("INVALID_GOLD_SETTLEMENT_PRICE");
