@@ -248,7 +248,9 @@ const checks=[
  ["GOLD entry quote is truly live and carries provider timestamp",()=>{
   const verify=source("src/lib/cfd-correction-verify.ts"),worker=source("src/app/api/internal/cfd-settle/route.ts");
   assert.ok(metalFeed.includes('data("quote",{symbol:tv,timezone:"UTC"})'));
-  assert.ok(metalFeed.includes('d?.timestamp'));
+  assert.ok(metalFeed.includes('d?.last_update_at'));
+  assert.ok(metalFeed.includes('GOLD_QUOTE_CANDLE_MISMATCH'));
+  assert.ok(metalFeed.includes('TWELVE_DATA_LIVE_QUOTE_CANDLE_VERIFIED'));
   assert.ok(metalFeed.includes('STALE_GOLD_LIVE_QUOTE'));
   assert.ok(metalFeed.includes('TWELVE_DATA_LIVE_QUOTE'));
   assert.ok(metalFeed.includes('SETTLEMENT_CANDLE_PRECEDES_ENTRY'));
