@@ -13,7 +13,7 @@ if(process.env.KM_CFD_SETTLEMENT_WORKER_ENABLED!=="true")return NextResponse.jso
 let settled=0,skipped=0,failed=0;
 await ensureCFDActiveOverrides();
 try{
-const r=await database().query("SELECT id,user_id,symbol,direction,duration_minutes,amount_krw,entry_price,exit_price,result,payout_krw,status,expires_at FROM km_cfd_orders WHERE status='ACTIVE' AND expires_at<=NOW() ORDER BY expires_at,id LIMIT 8");
+const r=await database().query("SELECT id,user_id,symbol,direction,duration_minutes,amount_krw,entry_price,exit_price,result,payout_krw,status,created_at,expires_at FROM km_cfd_orders WHERE status='ACTIVE' AND expires_at<=NOW() ORDER BY expires_at,id LIMIT 8");
 for(const o of r.rows){try{
  const valid=await verifyCFDOutcome(o as OriginalCFD);
  const c=await database().connect();
