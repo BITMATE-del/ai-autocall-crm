@@ -117,6 +117,8 @@ const checks=[
  ["GOLD settles on its expiry minute with published 1min candle",()=>{
   assert.ok(metalFeed.includes('Date.now()<targetClose+5000'));
   assert.ok(metalFeed.includes('bars.find(x=>x.at===targetOpen)'));
+  assert.ok(metalFeed.includes('const bars=await metalCandles(symbol,targetOpen-5*60000,targetClose,true)'));
+  assert.ok(metalFeed.includes('SETTLEMENT_CANDLE_NOT_PUBLISHED'));
   assert.ok(correctionVerifier.includes('expiry>Date.now()-5000'));
  }],
  ["CFD maturity result settlement is deduplicated, batched and not held for 30 seconds",()=>{
