@@ -249,8 +249,8 @@ const checks=[
   const verify=source("src/lib/cfd-correction-verify.ts"),worker=source("src/app/api/internal/cfd-settle/route.ts");
   assert.match(metalFeed,/SETTLEMENT_CANDLE_PRECEDES_ENTRY/);
   assert.match(metalFeed,/GOLD_FEED_FROZEN_REPEATED_PRICE/);
-  assert.match(metalFeed,/assertGoldFeedProgress\\(bars,now\\)/);
-  assert.match(metalFeed,/assertGoldFeedProgress\\(bars,expiry\\)/);
+  assert.ok(metalFeed.includes("assertGoldFeedProgress(bars,now)"));
+  assert.ok(metalFeed.includes("assertGoldFeedProgress(bars,expiry)"));
   assert.match(metalFeed,/immutableHistory/);
   assert.match(metalFeed,/SETTLEMENT_CANDLE_PENDING/);
   assert.match(metalFeed,/candleCloseAt<=entryAt/);
