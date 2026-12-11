@@ -32,7 +32,16 @@ export async function GET(req:Request){
   const names=Object.fromEntries(all.filter(x=>requested.has(x.code)).map(x=>[x.code,x.name]));
   return NextResponse.json({names,source},{headers:{"Cache-Control":"private, max-age=60"}});
  }
- const rows=query?all.filter(x=>matchesStock(x,query)):all;
+ let rows=query?all.filter(x=>matchesStock(x,query)):all;
+ // A newly listed English-name stock may not have reached the public directory.
+ // On a miss, check the independent exchange master before reporting no results.
+ if(query&&rows.length===0&&/[a-zA-Z]/.test(query)&&source!=="KIS_OFFICIAL_MASTER"){
+  try{
+   const master=await getKisStockDirectory();
+   const fresh=master.filter(x=>matchesStock(x,query));
+   if(fresh.length){rows=fresh;source="KIS_OFFICIAL_MASTER_FALLBACK"}
+  }catch{/* Preserve directory results and signal zero matches, never guess ticker/name. */}
+ }
  return NextResponse.json({source,quoteAvailable:false,total:rows.length,page,items:rows.slice((page-1)*100,page*100)},{headers:{"Cache-Control":"public, max-age=60"}})}
  catch{return NextResponse.json({error:"STOCK_CATALOG_UNAVAILABLE",message:"상장 종목 명단을 불러올 수 없습니다. 기존 샘플을 전체 종목으로 표시하지 않습니다."},{status:503})}
 }
