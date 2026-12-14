@@ -32,7 +32,7 @@ async function loadOne(market:"KOSPI"|"KOSDAQ"){
  const front=row.slice(0,Math.max(0,row.length-suffix));
  const code=front.slice(0,9).trim(),name=front.slice(21).trim();
  return {code,name,market};
- }).filter(x=>/^\d{6}$/.test(x.code)&&x.name.length>0&&x.name.length<110);
+ }).filter(x=>/^[A-Z0-9]{6}$/.test(x.code)&&x.name.length>0&&x.name.length<110);
 }
 export async function getKisStockDirectory(){
  if(saved&&Date.now()-saved.at<6*3600000)return saved.items;
