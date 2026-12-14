@@ -34,7 +34,7 @@ function calculatePlan(member:Member,side:"BUY"|"SELL",mode:QuantityMode,input:s
 }
 export default function StockExecutions({scope="admin"}:{scope?:"admin"|"partner"}){
  const api="/api/"+scope+"/stock-executions";
- const [search,setSearch]=useState(""),[symbol,setSymbol]=useState("005930"),[side,setSide]=useState<"BUY"|"SELL">("BUY"),[qty,setQty]=useState("1"),[quantityMode,setQuantityMode]=useState<QuantityMode>("SHARES"),[percent,setPercent]=useState("10"),[amountKrw,setAmountKrw]=useState("100000"),[reason,setReason]=useState(""),[selectedMembers,setSelectedMembers]=useState<Member[]>([]);
+ const [search,setSearch]=useState(""),[symbol,setSymbol]=useState("005930"),[symbolQuery,setSymbolQuery]=useState("005930"),[symbolMatches,setSymbolMatches]=useState<{code:string;name:string;market:string}[]>([]),[symbolSearching,setSymbolSearching]=useState(false),[symbolSearchError,setSymbolSearchError]=useState(""),[side,setSide]=useState<"BUY"|"SELL">("BUY"),[qty,setQty]=useState("1"),[quantityMode,setQuantityMode]=useState<QuantityMode>("SHARES"),[percent,setPercent]=useState("10"),[amountKrw,setAmountKrw]=useState("100000"),[reason,setReason]=useState(""),[selectedMembers,setSelectedMembers]=useState<Member[]>([]);
  const [priceMode,setPriceMode]=useState<"QUOTE"|"CUSTOM">("QUOTE"),[manualPrice,setManualPrice]=useState(""),[timeMode,setTimeMode]=useState<"NOW"|"CUSTOM">("NOW"),[manualTime,setManualTime]=useState("");
  const [data,setData]=useState<Result>({members:[],history:[],quote:null,quoteError:null,enabled:false}),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [outcomes,setOutcomes]=useState<{id:string;name:string;ok:boolean;detail:string}[]>([]);
@@ -46,7 +46,23 @@ export default function StockExecutions({scope="admin"}:{scope?:"admin"|"partner
   if(!signal?.aborted){setData(j);setSelectedMembers(prev=>prev.map(m=>(j.members as Member[]).find(x=>x.id===m.id)||({...m,holding:null})));setError("")}
  }catch(e){if(!signal?.aborted)setError(e instanceof Error?e.message:"회원 조회 실패")}
  finally{if(!signal?.aborted)setLoading(false)}}
- useEffect(()=>{const controller=new AbortController();const handle=setTimeout(()=>{void load(search,symbol,controller.signal)},350);return()=>{clearTimeout(handle);controller.abort()}},[search,symbol]);
+ useEffect(()=>{if(!validStockCode(symbol)){setLoading(false);setData(prev=>({...prev,quote:null,quoteError:null}));return}const controller=new AbortController();const handle=setTimeout(()=>{void load(search,symbol,controller.signal)},350);return()=>{clearTimeout(handle);controller.abort()}},[search,symbol]);
+ useEffect(()=>{
+  const query=symbolQuery.trim();
+  if(query.length<2||validStockCode(query)&&query===symbol){setSymbolMatches([]);setSymbolSearching(false);setSymbolSearchError("");return}
+  const controller=new AbortController();
+  const handle=setTimeout(async()=>{
+   setSymbolSearching(true);setSymbolSearchError("");
+   try{
+    const response=await fetch("/api/stocks/catalog?q="+encodeURIComponent(query),{signal:controller.signal});
+    const result=await response.json();
+    if(!response.ok)throw Error(result.message||"종목 검색 실패");
+    if(!controller.signal.aborted)setSymbolMatches(Array.isArray(result.items)?result.items.slice(0,20):[]);
+   }catch(e){if(!controller.signal.aborted){setSymbolMatches([]);setSymbolSearchError(e instanceof Error?e.message:"종목 검색 실패")}}
+   finally{if(!controller.signal.aborted)setSymbolSearching(false)}
+  },250);
+  return()=>{clearTimeout(handle);controller.abort()}
+ },[symbolQuery,symbol]);
  const stockNames=useStockNames([symbol,...data.history.map(x=>x.symbol)]);
  const stockLabel=(code:string)=>stockNames[code]?stockNames[code]+" ("+code+")":code;
  const selectedIds=new Set(selectedMembers.map(m=>m.id));
@@ -58,7 +74,7 @@ export default function StockExecutions({scope="admin"}:{scope?:"admin"|"partner
  const quantityInput=quantityMode==="SHARES"?qty:quantityMode==="PERCENT"?percent:amountKrw;
  const plans=selectedMembers.map(m=>calculatePlan(m,side,quantityMode,quantityInput,effectivePrice));
  async function submit(){if(busy||selectedMembers.length===0)return;
-  const normalizedCode=normalizeStockCode(symbol);
+  const normalizedCode=symbol;
   if(!validStockCode(normalizedCode)){setError("국내주식 종목코드는 6자리 숫자여야 합니다. 현재 입력: "+(symbol||"(없음)"));return}
   if(reason.trim().length<10||reason.trim().length>500){setError("실행 사유를 10~500자로 입력해 주세요.");return}
   if(!data.enabled){setError("내부 거래 기능이 비활성화되어 있습니다.");return}
@@ -118,7 +134,16 @@ export default function StockExecutions({scope="admin"}:{scope?:"admin"|"partner
    <section style={{background:"#fff",border:"1px solid #dee5f0",borderRadius:12,padding:18,display:"grid",gap:13,alignContent:"start"}}>
     <h2 style={{fontSize:18,fontWeight:750}}>2. 주문 정보</h2>
     <div style={{display:"flex",gap:8}}>{(["BUY","SELL"] as const).map(x=><button type="button" key={x} onClick={()=>{setSide(x);orderChange()}} style={{...button,flex:1,background:side===x?(x==="BUY"?"#275ac1":"#b83246"):"#fff",color:side===x?"#fff":"#1f334e"}}>{x==="BUY"?"매수":"매도"}</button>)}</div>
-    <label style={{fontSize:13,fontWeight:650}}>국내주식 종목코드 (6자리)<input aria-label="국내주식 종목코드" style={{...field,marginTop:6}} inputMode="numeric" maxLength={6} value={symbol} onChange={e=>{setSymbol(normalizeStockCode(e.target.value));setData(prev=>({...prev,quote:null,quoteError:null}));orderChange()}} placeholder="예: 005930"/><span style={{display:"block",fontSize:12,color:validStockCode(symbol)?"#176942":"#a33b48",marginTop:5}}>{validStockCode(symbol)?"종목코드 확인: "+stockLabel(symbol)+(loading?" · 조회 중":""): "종목코드 숫자 6자리를 입력해 주세요."}</span></label>
+    <div style={{fontSize:13,fontWeight:650}}>
+     <label htmlFor="stock-symbol-lookup">국내주식 종목명 · 종목코드 검색</label>
+     <input id="stock-symbol-lookup" aria-label="국내주식 종목명 또는 종목코드" autoComplete="off" style={{...field,marginTop:6}} value={symbolQuery} onChange={e=>{const next=e.target.value.slice(0,60);setSymbolQuery(next);setSymbol(validStockCode(next)?next:"");setSymbolMatches([]);setData(prev=>({...prev,quote:null,quoteError:null}));orderChange()}} placeholder="예: 삼성전자, Bigwave Robotics, 005930"/>
+     {symbolSearching&&<span style={{display:"block",fontSize:12,color:"#64748b",marginTop:5}}>종목 검색 중...</span>}
+     {symbolSearchError&&<span role="alert" style={{display:"block",fontSize:12,color:"#a33b48",marginTop:5}}>{symbolSearchError}</span>}
+     {symbolMatches.length>0&&<div role="listbox" aria-label="종목 검색 결과" style={{maxHeight:230,overflowY:"auto",border:"1px solid #dee5f0",borderRadius:8,marginTop:6}}>
+      {symbolMatches.map(item=><button type="button" role="option" aria-selected={symbol===item.code} key={item.code} disabled={busy} onClick={()=>{setSymbol(item.code);setSymbolQuery(item.name+" ("+item.code+")");setSymbolMatches([]);setSymbolSearchError("");setData(prev=>({...prev,quote:null,quoteError:null}));orderChange()}} style={{display:"block",width:"100%",background:"#fff",border:0,borderBottom:"1px solid #edf1f7",textAlign:"left",padding:"10px 12px",cursor:"pointer",color:"#1e477a"}}>{item.name} ({item.code}) · {item.market}</button>)}
+     </div>}
+     <span style={{display:"block",fontSize:12,color:validStockCode(symbol)?"#176942":"#a33b48",marginTop:5}}>{validStockCode(symbol)?"선택 종목: "+stockLabel(symbol)+(loading?" · 조회 중":""): "검색 결과에서 종목을 선택하거나 숫자 6자리 코드를 입력해 주세요."}</span>
+    </div>
     <label style={{fontSize:13,fontWeight:650}}>주문 기준<select style={{...field,marginTop:6}} value={quantityMode} onChange={e=>{setQuantityMode(e.target.value as QuantityMode);orderChange()}}><option value="SHARES">수량 (주)</option><option value="PERCENT">비중 (%)</option><option value="AMOUNT">금액 (원)</option></select></label>
     {quantityMode==="SHARES"&&<label style={{fontSize:13,fontWeight:650}}>주문 수량 (주)<input style={{...field,marginTop:6}} inputMode="numeric" value={qty} onChange={e=>{setQty(e.target.value.replace(/\D/g,"").slice(0,6));orderChange()}}/></label>}
     {quantityMode==="PERCENT"&&<label style={{fontSize:13,fontWeight:650}}>체결 비중 (%)<input style={{...field,marginTop:6}} inputMode="numeric" value={percent} onChange={e=>{setPercent(e.target.value.replace(/\D/g,"").slice(0,3));orderChange()}} placeholder="1~100" min={1} max={100}/><span style={{display:"block",fontSize:12,color:"#64748b",marginTop:5}}>{side==="BUY"?"회원별 사용 가능 원화 잔고의 비중":"회원별 현재 종목의 매도 가능 수량 비중"} · 1주 단위 내림</span></label>}
@@ -135,7 +160,7 @@ export default function StockExecutions({scope="admin"}:{scope?:"admin"|"partner
       {selectedMembers.length>0&&<><strong style={{marginTop:5}}>회원별 예상 체결 ({plans.filter(p=>!p.error).length}명 가능 / {plans.filter(p=>!!p.error).length}명 제외)</strong><div style={{display:"grid",gap:5,maxHeight:165,overflowY:"auto"}}>{plans.map(p=><div key={p.member.id} style={{display:"flex",justifyContent:"space-between",gap:8,color:p.error?"#b83246":"#263e60"}}><span>{p.member.legal_name||p.member.username}</span><span style={{textAlign:"right"}}>{p.error||money(p.qty)+"주 · "+money(p.gross)+"원"}</span></div>)}</div></>}
     </div>
     <label style={{fontSize:13,fontWeight:650}}>관리자 처리 사유 (필수 · 10자 이상)<textarea rows={3} maxLength={500} style={{...field,marginTop:6,resize:"vertical"}} placeholder="체결 실패 원인, 회원의 주문 요청 근거, 확인 내역 등을 구체적으로 입력" value={reason} onChange={e=>setReason(e.target.value)}/></label>
-    <button type="button" disabled={busy||!totalSelected||!data.enabled||(priceMode==="QUOTE"&&(!data.quote||data.quote.marketStatus!=="REGULAR_SESSION"))} onClick={()=>void submit()} style={{...button,background:side==="BUY"?"#275ac1":"#b83246",color:"#fff",opacity:busy||!totalSelected||!data.enabled||(priceMode==="QUOTE"&&data.quote?.marketStatus!=="REGULAR_SESSION")?0.5:1,padding:14}}>{busy?"회원별 체결 처리 중":totalSelected+"명 "+(side==="BUY"?"매수":"매도")+" 일괄 체결"}</button>
+    <button type="button" disabled={busy||!validStockCode(symbol)||!totalSelected||!data.enabled||(priceMode==="QUOTE"&&(!data.quote||data.quote.marketStatus!=="REGULAR_SESSION"))} onClick={()=>void submit()} style={{...button,background:side==="BUY"?"#275ac1":"#b83246",color:"#fff",opacity:busy||!totalSelected||!data.enabled||(priceMode==="QUOTE"&&data.quote?.marketStatus!=="REGULAR_SESSION")?0.5:1,padding:14}}>{busy?"회원별 체결 처리 중":totalSelected+"명 "+(side==="BUY"?"매수":"매도")+" 일괄 체결"}</button>
     {outcomes.length>0&&<div style={{display:"grid",gap:5,maxHeight:240,overflowY:"auto",fontSize:12}}>{outcomes.map(x=><div key={x.id} style={{padding:"8px 10px",background:x.ok?"#eefbf5":"#fff1f2",borderRadius:6,color:x.ok?"#166534":"#a32337"}}>{x.name} · {x.ok?"성공":"미처리/확인 필요"} · {x.detail}</div>)}</div>}
     {!data.enabled&&<p style={{fontSize:12,color:"#a33b48"}}>관리자 서비스에 내부 주식 거래 기능이 활성화되어 있지 않습니다.</p>}
    </section>
