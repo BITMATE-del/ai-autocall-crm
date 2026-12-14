@@ -3,7 +3,7 @@ import {NextResponse} from "next/server";
 export const dynamic="force-dynamic";
 type SymbolInfo={code:string;name:string;market:string};
 let cache:{at:number;items:SymbolInfo[]}|undefined;
-const normalizeSearch=(value:string)=>value.normalize("NFKC").toLocaleLowerCase("en-US").replace(/[\\s._·()\\-]+/g,"");
+const normalizeSearch=(value:string)=>value.normalize("NFKC").toLocaleLowerCase("en-US").replace(/[\s._·()-]+/g,"");
 function matchesStock(info:SymbolInfo,query:string){
  const normalized=normalizeSearch(query);
  if(!normalized)return true;
