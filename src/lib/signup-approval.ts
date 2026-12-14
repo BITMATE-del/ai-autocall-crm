@@ -34,9 +34,8 @@ export async function ensureSignupApprovalSchema(){
 export async function repairErroneousPendingApproval(userId:string){
  await ensureSignupApprovalSchema();
  const db=database();
- const legacyCutoff="2026-12-04T06:07:13.000Z";
  const hasActivity=(await db.query("SELECT to_regclass('public.km_member_activity_state') IS NOT NULL AS found")).rows[0]?.found===true;
- const activityProof=hasActivity?`OR (u.created_at<$2::timestamptz AND EXISTS (SELECT 1 FROM km_member_activity_state s WHERE s.user_id=u.id AND s.last_login_at IS NOT NULL))`:"";
+ const activityProof=hasActivity?`OR EXISTS (SELECT 1 FROM km_member_activity_state s WHERE s.user_id=u.id AND s.last_login_at IS NOT NULL)`:"";
  const result=await db.query(`
   UPDATE km_signup_approvals a
   SET status='APPROVED',decided_at=NOW(),decided_by=NULL,
@@ -55,7 +54,7 @@ export async function repairErroneousPendingApproval(userId:string){
       )
       ${activityProof}
     )
-  RETURNING a.user_id`,hasActivity?[userId,legacyCutoff]:[userId]);
+  RETURNING a.user_id`,[userId]);
  if(result.rows.length)console.warn("LEGACY_SIGNUP_APPROVAL_REPAIRED",{userId});
  return result.rows.length>0;
 }
