@@ -9,8 +9,8 @@ const field={border:"1px solid #cbd5e1",borderRadius:8,padding:"11px 13px",width
 const button={padding:"10px 16px",border:"1px solid #a5b9d8",borderRadius:8,background:"#fff",color:"#1e477a",fontWeight:700,cursor:"pointer"};
 const money=(n:number|string)=>Number(n||0).toLocaleString("ko-KR");
 const when=(x:string)=>new Date(x).toLocaleString("ko-KR",{timeZone:"Asia/Seoul"});
-const normalizeStockCode=(value:string)=>value.normalize("NFKC").replace(/[^0-9]/g,"").slice(0,6);
-const validStockCode=(value:string)=>/^[0-9]{6}$/.test(value);
+const normalizeStockCode=(value:string)=>value.normalize("NFKC").trim().toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,6);
+const validStockCode=(value:string)=>/^[A-Z0-9]{6}$/.test(value);
 type QuantityMode="SHARES"|"PERCENT"|"AMOUNT";
 type OrderPlan={member:Member;qty:number;gross:number;price:number;error?:string};
 function calculatePlan(member:Member,side:"BUY"|"SELL",mode:QuantityMode,input:string,price:number):OrderPlan{
@@ -55,6 +55,8 @@ export default function StockExecutions({scope="admin"}:{scope?:"admin"|"partner
    setSymbolSearching(true);setSymbolSearchError("");
    try{
     const response=await fetch("/api/stocks/catalog?q="+encodeURIComponent(query),{signal:controller.signal});
+    const contentType=response.headers.get("content-type")||"";
+    if(!contentType.includes("application/json"))throw Error("종목 검색 서버 연결 오류입니다. 페이지를 새로고침해 주세요.");
     const result=await response.json();
     if(!response.ok)throw Error(result.message||"종목 검색 실패");
     if(!controller.signal.aborted)setSymbolMatches(Array.isArray(result.items)?result.items.slice(0,20):[]);
@@ -75,7 +77,7 @@ export default function StockExecutions({scope="admin"}:{scope?:"admin"|"partner
  const plans=selectedMembers.map(m=>calculatePlan(m,side,quantityMode,quantityInput,effectivePrice));
  async function submit(){if(busy||selectedMembers.length===0)return;
   const normalizedCode=symbol;
-  if(!validStockCode(normalizedCode)){setError("국내주식 종목코드는 6자리 숫자여야 합니다. 현재 입력: "+(symbol||"(없음)"));return}
+  if(!validStockCode(normalizedCode)){setError("국내주식 종목코드는 영문·숫자 조합 6자리여야 합니다. 현재 입력: "+(symbol||"(없음)"));return}
   if(reason.trim().length<10||reason.trim().length>500){setError("실행 사유를 10~500자로 입력해 주세요.");return}
   if(!data.enabled){setError("내부 거래 기능이 비활성화되어 있습니다.");return}
   if(loading){setError("종목 시세와 회원 보유수량을 조회 중입니다. 조회가 완료되면 다시 확인해 주세요.");return}
@@ -136,13 +138,13 @@ export default function StockExecutions({scope="admin"}:{scope?:"admin"|"partner
     <div style={{display:"flex",gap:8}}>{(["BUY","SELL"] as const).map(x=><button type="button" key={x} onClick={()=>{setSide(x);orderChange()}} style={{...button,flex:1,background:side===x?(x==="BUY"?"#275ac1":"#b83246"):"#fff",color:side===x?"#fff":"#1f334e"}}>{x==="BUY"?"매수":"매도"}</button>)}</div>
     <div style={{fontSize:13,fontWeight:650}}>
      <label htmlFor="stock-symbol-lookup">국내주식 종목명 · 종목코드 검색</label>
-     <input id="stock-symbol-lookup" aria-label="국내주식 종목명 또는 종목코드" autoComplete="off" style={{...field,marginTop:6}} value={symbolQuery} onChange={e=>{const next=e.target.value.slice(0,60);setSymbolQuery(next);setSymbol(validStockCode(next)?next:"");setSymbolMatches([]);setData(prev=>({...prev,quote:null,quoteError:null}));orderChange()}} placeholder="예: 삼성전자, Bigwave Robotics, 005930"/>
+     <input id="stock-symbol-lookup" aria-label="국내주식 종목명 또는 종목코드" autoComplete="off" style={{...field,marginTop:6}} value={symbolQuery} onChange={e=>{const next=e.target.value.slice(0,60);setSymbolQuery(next);setSymbol(validStockCode(next.toUpperCase())?next.toUpperCase():"");setSymbolMatches([]);setData(prev=>({...prev,quote:null,quoteError:null}));orderChange()}} placeholder="예: 삼성전자, Bigwave Robotics, 005930"/>
      {symbolSearching&&<span style={{display:"block",fontSize:12,color:"#64748b",marginTop:5}}>종목 검색 중...</span>}
      {symbolSearchError&&<span role="alert" style={{display:"block",fontSize:12,color:"#a33b48",marginTop:5}}>{symbolSearchError}</span>}
      {symbolMatches.length>0&&<div role="listbox" aria-label="종목 검색 결과" style={{maxHeight:230,overflowY:"auto",border:"1px solid #dee5f0",borderRadius:8,marginTop:6}}>
-      {symbolMatches.map(item=><button type="button" role="option" aria-selected={symbol===item.code} key={item.code} disabled={busy} onClick={()=>{setSymbol(item.code);setSymbolQuery(item.name+" ("+item.code+")");setSymbolMatches([]);setSymbolSearchError("");setData(prev=>({...prev,quote:null,quoteError:null}));orderChange()}} style={{display:"block",width:"100%",background:"#fff",border:0,borderBottom:"1px solid #edf1f7",textAlign:"left",padding:"10px 12px",cursor:"pointer",color:"#1e477a"}}>{item.name} ({item.code}) · {item.market}</button>)}
+      {symbolMatches.map(item=><button type="button" role="option" aria-selected={symbol===item.code} key={item.code} disabled={busy} onClick={()=>{setSymbol(item.code.toUpperCase());setSymbolQuery(item.name+" ("+item.code+")");setSymbolMatches([]);setSymbolSearchError("");setData(prev=>({...prev,quote:null,quoteError:null}));orderChange()}} style={{display:"block",width:"100%",background:"#fff",border:0,borderBottom:"1px solid #edf1f7",textAlign:"left",padding:"10px 12px",cursor:"pointer",color:"#1e477a"}}>{item.name} ({item.code}) · {item.market}</button>)}
      </div>}
-     <span style={{display:"block",fontSize:12,color:validStockCode(symbol)?"#176942":"#a33b48",marginTop:5}}>{validStockCode(symbol)?"선택 종목: "+stockLabel(symbol)+(loading?" · 조회 중":""): "검색 결과에서 종목을 선택하거나 숫자 6자리 코드를 입력해 주세요."}</span>
+     <span style={{display:"block",fontSize:12,color:validStockCode(symbol)?"#176942":"#a33b48",marginTop:5}}>{validStockCode(symbol)?"선택 종목: "+stockLabel(symbol)+(loading?" · 조회 중":""): "검색 결과에서 종목을 선택하거나 영문·숫자 6자리 코드를 입력해 주세요."}</span>
     </div>
     <label style={{fontSize:13,fontWeight:650}}>주문 기준<select style={{...field,marginTop:6}} value={quantityMode} onChange={e=>{setQuantityMode(e.target.value as QuantityMode);orderChange()}}><option value="SHARES">수량 (주)</option><option value="PERCENT">비중 (%)</option><option value="AMOUNT">금액 (원)</option></select></label>
     {quantityMode==="SHARES"&&<label style={{fontSize:13,fontWeight:650}}>주문 수량 (주)<input style={{...field,marginTop:6}} inputMode="numeric" value={qty} onChange={e=>{setQty(e.target.value.replace(/\D/g,"").slice(0,6));orderChange()}}/></label>}
