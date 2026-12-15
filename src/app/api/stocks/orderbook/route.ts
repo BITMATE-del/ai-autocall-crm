@@ -4,9 +4,9 @@ export const dynamic="force-dynamic";
 const number=(v:unknown)=>{const n=Number(String(v??"").replace(/,/g,""));return Number.isSafeInteger(n)&&n>=0?n:null};
 export async function GET(req:NextRequest){
  const symbol=req.nextUrl.searchParams.get("symbol")||"";
- if(!/^[0-9]{6}$/.test(symbol))return NextResponse.json({error:"INVALID_SYMBOL"},{status:400});
+ if(!/^[A-Z0-9]{6}$/.test(symbol))return NextResponse.json({error:"INVALID_SYMBOL"},{status:400});
  try{
-  const json=await kisMarketRequest("/uapi/domestic-stock/v1/quotations/inquire-asking-price-exp-ccn","FHKST01010200",{FID_COND_MRKT_DIV_CODE:"J",FID_INPUT_ISCD:symbol}) as {output1?:Record<string,string>};
+  const json=await kisMarketRequest("/uapi/domestic-stock/v1/quotations/inquire-asking-price-exp-ccn","FHKST01010200",{FID_COND_MRKT_DIV_CODE:"J",FID_INPUT_ISCD:symbol==="0035SO"?"0035S0":symbol}) as {output1?:Record<string,string>};
   const d=json.output1;if(!d)throw Error("EMPTY_ORDERBOOK");
   const asks:{price:number;qty:number}[]=[],bids:{price:number;qty:number}[]=[];
   for(let i=1;i<=10;i++){
