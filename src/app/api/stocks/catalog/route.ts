@@ -28,8 +28,9 @@ export async function GET(req:Request){
  try{let all:SymbolInfo[],source:string;
  if(process.env.KM_STOCK_QUOTE_PROVIDER==="KIS"){try{all=await getKisStockDirectory();source="KIS_OFFICIAL_MASTER"}catch(e){console.warn("KIS_MASTER_FALLBACK",e instanceof Error?e.message:"UNAVAILABLE");all=await catalog();source="PUBLIC_DIRECTORY_FALLBACK"}}else{all=await catalog();source="PUBLIC_DIRECTORY"}
  if(codes!==null){
-  const requested=new Set(codes);
+  const requested=new Set(codes.map(code=>code==="0035SO"?"0035S0":code));
   const names=Object.fromEntries(all.filter(x=>requested.has(x.code)).map(x=>[x.code,x.name]));
+  if(codes.includes("0035SO")&&names["0035S0"])names["0035SO"]=names["0035S0"];
   return NextResponse.json({names,source},{headers:{"Cache-Control":"private, max-age=60"}});
  }
  let rows=query?all.filter(x=>matchesStock(x,query)):all;
