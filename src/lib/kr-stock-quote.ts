@@ -1,6 +1,6 @@
 export type KrQuote={symbol:string;price:number;previousClose:number;asOf:string;provider:"NAVER_UNOFFICIAL"|"KIS_REST";marketStatus:string;fallbackReason?:string};
 export async function getKrStockQuote(symbol:string,forTrade=false):Promise<KrQuote>{
- if(!/^\d{6}$/.test(symbol))throw Error("INVALID_SYMBOL");
+ if(!/^[A-Z0-9]{6}$/.test(symbol))throw Error("INVALID_SYMBOL");
  // Domestic stock orders and displayed order prices use the original NAVER feed.
  // The KIS provider setting must not gate internal orders.
  if(forTrade&&process.env.KM_STOCK_INTERNAL_TRADING_ENABLED!=="true")throw Error("STOCK_TRADING_NOT_CONFIGURED");
