@@ -46,7 +46,7 @@ const[positionPrices,setPositionPrices]=useState<Record<string,{price:number;nam
 const[historyStockNames,setHistoryStockNames]=useState<Record<string,string>>({});
 useEffect(()=>{
  const orderSymbols=(internal?.orders||[]).map(x=>(x as {symbol?:string}).symbol||"");
- const symbols=[...new Set([...orderSymbols,...stockResults.map(t=>t.symbol)])].filter(code=>/^[0-9]{6}$/.test(code)).slice(0,100);
+ const symbols=[...new Set([...orderSymbols,...stockResults.map(t=>t.symbol)])].filter(code=>/^[A-Z0-9]{6}$/.test(code)).slice(0,100);
  if(!symbols.length)return;
  const controller=new AbortController();
  void fetch("/api/stocks/catalog?codes="+encodeURIComponent(symbols.join(",")),{signal:controller.signal,cache:"no-store"})
