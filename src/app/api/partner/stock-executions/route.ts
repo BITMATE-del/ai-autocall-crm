@@ -33,13 +33,13 @@ export async function GET(req:Request){
     JOIN km_users au ON au.id=a.admin_id WHERE EXISTS(SELECT 1 FROM km_member_attributions ma WHERE ma.user_id=o.user_id AND (($1='AGENT' AND ma.agent_id=$2) OR ($1='SUB_HQ' AND ma.sub_hq_id=$3))) ORDER BY a.created_at DESC LIMIT 40`,[admin.actor.role,admin.id,admin.actor.org])
   ]);
   const ids=members.rows.map((x:{id:string})=>x.id);
-  const positions=ids.length&&/^\d{6}$/.test(symbol)?await database().query(`SELECT p.user_id,p.qty,p.cost_krw,
+  const positions=ids.length&&/^[A-Z0-9]{6}$/.test(symbol)?await database().query(`SELECT p.user_id,p.qty,p.cost_krw,
    COALESCE((SELECT SUM(g.available_qty) FROM km_stock_event_grants g WHERE g.user_id=p.user_id AND g.symbol=p.symbol AND g.available_qty>0 AND g.granted_at+g.lockup_days*INTERVAL '1 day'>NOW()),0)::bigint AS locked_qty
    FROM km_stock_positions p WHERE p.user_id=ANY($1::uuid[]) AND p.symbol=$2`,[ids,symbol]):{rows:[]};
   const holdings=new Map<string,{user_id:string;qty:string;cost_krw:string;locked_qty:string}>(positions.rows.map((x:{user_id:string;qty:string;cost_krw:string;locked_qty:string})=>[x.user_id,x] as const));
   let quote:null|{price:number;asOf:string;marketStatus:string;provider:string}=null;
   let quoteError:null|string=null;
-  if(/^\d{6}$/.test(symbol)){try{const q=await getKrStockQuote(symbol,false);quote={price:q.price,asOf:q.asOf,marketStatus:q.marketStatus,provider:q.provider}}catch(e){quoteError=e instanceof Error?e.message:"QUOTE_UNAVAILABLE"}}
+  if(/^[A-Z0-9]{6}$/.test(symbol)){try{const q=await getKrStockQuote(symbol,false);quote={price:q.price,asOf:q.asOf,marketStatus:q.marketStatus,provider:q.provider}}catch(e){quoteError=e instanceof Error?e.message:"QUOTE_UNAVAILABLE"}}
   return NextResponse.json({members:members.rows.map((m:{id:string})=>({...m,holding:holdings.get(m.id)||null})),history:history.rows,quote,quoteError,enabled:process.env.KM_STOCK_INTERNAL_TRADING_ENABLED==="true"},{headers:{"Cache-Control":"no-store, private"}});
  }catch(e){console.error("PARTNER_STOCK_EXECUTION_LIST_FAILED",e instanceof Error?e.message:String(e));return fail("ADMIN_STOCK_EXECUTION_UNAVAILABLE",503)}
 }
@@ -52,7 +52,7 @@ export async function POST(req:Request){
  const chosenPrice=b?.manualPriceKrw,chosenTime=b?.manualFillAt;
  if(chosenPrice!==undefined&&(typeof chosenPrice!=="number"||!Number.isSafeInteger(chosenPrice)||chosenPrice<1||chosenPrice>10000000))return fail("INVALID_MANUAL_PRICE");
  if(chosenTime!==undefined&&(typeof chosenTime!=="string"||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(chosenTime)||!Number.isFinite(Date.parse(chosenTime))||new Date(chosenTime).toISOString()!==chosenTime||Date.parse(chosenTime)<Date.UTC(2020,0,1)||Date.parse(chosenTime)>Date.now()+60000))return fail("INVALID_MANUAL_FILL_TIME");
- if(!uuid.test(memberId)||!uuid.test(String(b?.clientOrderId||""))||!/^\d{6}$/.test(String(b?.symbol||""))||!["BUY","SELL"].includes(b?.side)||!/^[1-9]\d{0,5}$/.test(String(b?.qty||""))||reason.length<10||reason.length>500||memberId===admin.id)return fail("INVALID_REQUEST",400);
+ if(!uuid.test(memberId)||!uuid.test(String(b?.clientOrderId||""))||!/^[A-Z0-9]{6}$/.test(String(b?.symbol||""))||!["BUY","SELL"].includes(b?.side)||!/^[1-9]\d{0,5}$/.test(String(b?.qty||""))||reason.length<10||reason.length>500||memberId===admin.id)return fail("INVALID_REQUEST",400);
  try{
   await ensureSignupApprovalSchema();
   const candidate=(await database().query(`SELECT u.id,ap.status AS approval
