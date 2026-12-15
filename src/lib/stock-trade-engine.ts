@@ -26,7 +26,7 @@ export async function ensureAdminOrderSchema(){
 }
 
 export async function executeStockOrder(req:Request,userId:string,manual?:{adminId:string;reason:string;scope?:{role:"SUB_HQ"|"AGENT";orgId:string}}){const u={id:userId};const origin=req.headers.get("origin"),host=(req.headers.get("x-forwarded-host")||req.headers.get("host")||new URL(req.url).host).split(",")[0].trim();if(origin&&new URL(origin).host!==host)return NextResponse.json({error:"INVALID_ORIGIN"},{status:403});let b:any;try{b=await req.json()}catch{return NextResponse.json({error:"INVALID_BODY"},{status:400})}
-const symbol=String(b.symbol||""),side=String(b.side||""),qtyStr=String(b.qty||""),orderId=String(b.clientOrderId||"");if(!/^\d{6}$/.test(symbol)||!["BUY","SELL"].includes(side)||!/^[1-9]\d{0,5}$/.test(qtyStr)||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderId))return NextResponse.json({error:"INVALID_ORDER"},{status:400});
+const symbol=String(b.symbol||""),side=String(b.side||""),qtyStr=String(b.qty||""),orderId=String(b.clientOrderId||"");if(!/^[A-Z0-9]{6}$/.test(symbol)||!["BUY","SELL"].includes(side)||!/^[1-9]\d{0,5}$/.test(qtyStr)||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderId))return NextResponse.json({error:"INVALID_ORDER"},{status:400});
 // Price/time overrides are reserved for authorized administrator or partner rescue orders.
 const priceInput=b.manualPriceKrw,fillInput=b.manualFillAt;
 const maxGross=b.maxGrossKrw;
