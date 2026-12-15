@@ -4,7 +4,7 @@ const numeric=(v:unknown)=>Number(String(v??"").replace(/,/g,""));
 function good(c:Candle){return c.open>0&&c.close>0&&c.high>=Math.max(c.open,c.close)&&c.low<=Math.min(c.open,c.close)&&Number.isFinite(c.volume)&&c.volume>=0}
 function currentKstDate(){return new Date(Date.now()+9*3600000).toISOString().slice(0,10).replace(/-/g,"")}
 export async function getKisDailyCandles(symbol:string,period:string){
- if(!/^\d{6}$/.test(symbol))throw Error("INVALID_SYMBOL");
+ if(!/^[A-Z0-9]{6}$/.test(symbol))throw Error("INVALID_SYMBOL");
  const divisions:Record<string,string>={day:"D",week:"W",month:"M",year:"M"};
  const division=divisions[period]||"D";
  const end=currentKstDate(),start=new Date(Date.now()-(period==="day"?420:period==="week"?1100:3800)*86400000).toISOString().slice(0,10).replace(/-/g,"");
@@ -19,7 +19,7 @@ export async function getKisDailyCandles(symbol:string,period:string){
  return candles;
 }
 export async function getKisMinuteCandles(symbol:string,size:number){
- if(!/^\d{6}$/.test(symbol)||![1,3,5,15].includes(size))throw Error("INVALID_QUERY");
+ if(!/^[A-Z0-9]{6}$/.test(symbol)||![1,3,5,15].includes(size))throw Error("INVALID_QUERY");
  const now=new Date(Date.now()+9*3600000),hour=String(Math.min(15,Math.max(9,now.getUTCHours()))).padStart(2,"0");
  const response=await kisMarketRequest("/uapi/domestic-stock/v1/quotations/inquire-time-itemchartprice","FHKST03010200",{
  FID_COND_MRKT_DIV_CODE:"J",FID_INPUT_ISCD:symbol,FID_INPUT_HOUR_1:hour+"3000",FID_PW_DATA_INCU_YN:"Y",FID_ETC_CLS_CODE:""
