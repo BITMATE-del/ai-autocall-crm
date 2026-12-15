@@ -57,7 +57,7 @@ export async function kisAccessToken(){
  return tokenPending;
 }
 export async function getKisStockQuote(symbol:string):Promise<KrQuote>{
- if(!/^\d{6}$/.test(symbol))throw Error("INVALID_SYMBOL");
+ if(!/^[A-Z0-9]{6}$/.test(symbol))throw Error("INVALID_SYMBOL");
  const key=process.env.KIS_APP_KEY,secret=process.env.KIS_APP_SECRET;
  if(!key||!secret)throw Error("KIS_NOT_CONFIGURED");
  const access=await kisAccessToken();
@@ -123,7 +123,7 @@ export async function kisMarketRequest(path:string,trId:string,params:Record<str
 
 /** Trade authorization requires a dated, recent official KIS execution, never receipt time. */
 export async function getKisTradeQuote(symbol:string):Promise<KrQuote>{
- if(!/^\d{6}$/.test(symbol))throw Error("INVALID_SYMBOL");
+ if(!/^[A-Z0-9]{6}$/.test(symbol))throw Error("INVALID_SYMBOL");
  const now=Date.now(),kst=new Date(now+9*3600000),day=kst.getUTCDay(),min=kst.getUTCHours()*60+kst.getUTCMinutes();
  if(day<1||day>5||min<540||min>=930)throw Error("MARKET_NOT_TRADABLE");
  const body=await kisMarketRequest("/uapi/domestic-stock/v1/quotations/inquire-ccnl","FHKST01010300",{FID_COND_MRKT_DIV_CODE:"J",FID_INPUT_ISCD:symbol});
