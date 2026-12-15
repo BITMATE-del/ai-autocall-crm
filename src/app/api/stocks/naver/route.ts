@@ -5,11 +5,12 @@ export const dynamic="force-dynamic";
 const number=(v:unknown)=>Number(String(v??"").replace(/,/g,""));
 export async function GET(req:Request){
  const url=new URL(req.url),symbol=String(url.searchParams.get("symbol")||"");
- if(!/^\d{6}$/.test(symbol))return NextResponse.json({error:"INVALID_SYMBOL"},{status:400});
+ if(!/^[A-Z0-9]{6}$/.test(symbol))return NextResponse.json({error:"INVALID_SYMBOL"},{status:400});
+ const feedSymbol=symbol==="0035SO"?"0035S0":symbol;
  const period=String(url.searchParams.get("period")||"day");
  if(process.env.KM_STOCK_QUOTE_PROVIDER==="KIS"){
   try{
-   const [candles,quote]=await Promise.all([getKisDailyCandles(symbol,period),getKisStockQuote(symbol)]);
+   const [candles,quote]=await Promise.all([getKisDailyCandles(feedSymbol,period),getKisStockQuote(feedSymbol)]);
    return NextResponse.json({source:"KIS_OFFICIAL_DAILY",tradeable:false,symbol,name:symbol,price:quote.price,change:quote.price-quote.previousClose,rate:(quote.price-quote.previousClose)/quote.previousClose*100,marketStatus:quote.marketStatus,asOf:quote.asOf,candles},{headers:{"Cache-Control":"no-store"}});
   }catch(e){console.warn("KIS_DAILY_FALLBACK",e instanceof Error?e.message:"UNAVAILABLE")}
  }
@@ -22,7 +23,7 @@ export async function GET(req:Request){
  ]);
  if(!quoteRes.ok||!historyRes.ok)throw Error("NAVER_UPSTREAM_UNAVAILABLE");
  const q=await quoteRes.json(),xml=await historyRes.text();
- const item=q?.datas?.find((d:{itemCode?:string})=>d.itemCode===symbol);
+ const item=q?.datas?.find((d:{itemCode?:string})=>d.itemCode===feedSymbol);
  const matches=Array.from(xml.matchAll(/<item\s+data="(\d{8}\|[0-9|]+)"\s*\/>/g));
  const candles=matches.map(m=>{const [date,o,h,l,c,v]=m[1].split("|");return {time:date.slice(0,4)+"-"+date.slice(4,6)+"-"+date.slice(6,8),open:Number(o),high:Number(h),low:Number(l),close:Number(c),volume:Number(v)}})
  .filter(d=>Number.isSafeInteger(d.close)&&d.close>0&&d.open>0&&d.high>=Math.max(d.open,d.close)&&d.low<=Math.min(d.open,d.close)&&Number.isFinite(d.volume))
