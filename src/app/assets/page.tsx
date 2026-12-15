@@ -16,7 +16,7 @@ const [stockNames,setStockNames]=useState<Record<string,string>>({}),[stockOrder
 async function reload(){setBusy(true);try{const r=await fetch("/api/assets",{cache:"no-store"});if(r.status===401){setStatus("login");return}if(!r.ok)throw Error();setData(await r.json());setStatus("ready")}catch{setStatus("error")}finally{setBusy(false)}}
 async function loadTickets(){try{const r=await fetch("/api/support",{cache:"no-store"});if(r.ok)setTickets(((await r.json()).tickets||[]).filter((t:{category?:string})=>t.category==="DEPOSIT_ACCOUNT"))}catch{}}useEffect(()=>{void loadTickets();const tid=setInterval(()=>void loadTickets(),15000);return()=>clearInterval(tid)},[]);useEffect(()=>{void reload();void fetch("/api/stocks/trade",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{if(j?.orders)setStockOrders(j.orders)}).catch(()=>{});void fetch("/api/funding",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{if(j?.requests)setFundingHistory(j.requests)}).catch(()=>{})},[]);
 useEffect(()=>{
- const codes=[...new Set(stockOrders.map(o=>o.symbol).filter(x=>/^\\d{6}$/.test(x)))];
+ const codes=[...new Set(stockOrders.map(o=>o.symbol).filter(x=>/^[A-Z0-9]{6}$/.test(x)))];
  if(!codes.length)return;
  let cancelled=false;
  const load=async()=>{
