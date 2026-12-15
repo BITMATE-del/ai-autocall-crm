@@ -23,6 +23,7 @@ export async function getKrStockQuote(symbol:string,forTrade=false):Promise<KrQu
   if(!Number.isSafeInteger(price)||price<=0||!Number.isSafeInteger(previousClose)||previousClose<=0)throw Error("PRIMARY_INVALID_PRICE");
  }catch(e){errors.push(e instanceof Error?e.message:"PRIMARY_ERROR");price=NaN}
  if(!(price>0)){
+  try{
   const url="https://polling.finance.naver.com/api/realtime?query="+encodeURIComponent("SERVICE_ITEM:"+feedSymbol);
   const response=await fetch(url,{cache:"no-store",signal:AbortSignal.timeout(6500),headers:{Accept:"application/json","User-Agent":"Mozilla/5.0"}});
   if(!response.ok)throw Error("QUOTE_PROVIDER_HTTP_"+response.status+"_"+errors.join(","));
@@ -33,6 +34,7 @@ export async function getKrStockQuote(symbol:string,forTrade=false):Promise<KrQu
   if(!(previousClose>0))previousClose=price-numeric(row.cv);
   raw=String(row.localTradedAt||row.tradedAt||"");
   if(!Number.isSafeInteger(price)||price<=0||!Number.isSafeInteger(previousClose)||previousClose<=0)throw Error("QUOTE_INVALID_PRICE");
+  }catch(e){errors.push(e instanceof Error?e.message:"SECONDARY_ERROR");price=NaN}
  }
  if(!(price>0)){
   // Naver mobile's stock basic quote is an independent presentation endpoint.
