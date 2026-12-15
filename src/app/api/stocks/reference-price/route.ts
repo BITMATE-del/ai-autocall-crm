@@ -7,7 +7,7 @@ export const dynamic="force-dynamic";
  */
 export async function GET(req:Request){
  const symbol=new URL(req.url).searchParams.get("symbol")||"";
- if(!/^\d{6}$/.test(symbol))return NextResponse.json({error:"INVALID_SYMBOL"},{status:400});
+ if(!/^[A-Z0-9]{6}$/.test(symbol))return NextResponse.json({error:"INVALID_SYMBOL"},{status:400});
  try{
   const quote=await getKrStockQuote(symbol,false);
   let name=symbol;
