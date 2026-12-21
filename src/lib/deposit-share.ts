@@ -1,8 +1,10 @@
 import type {PoolClient} from "pg";
+import {ensureHFMCoreSchema} from "@/lib/hfm-core-schema";
 export type DepositSource="KRW"|"BLOCKCHAIN";
 export const basis=(amount:number,rate:number)=>{if(!Number.isSafeInteger(amount)||amount<=0||!Number.isInteger(rate)||rate<0||rate>10000)throw Error("INVALID_BASIS");const h=Math.floor(amount*rate/10000);return {hq:h,agent:amount-h}};
 /** Only record a non-payable allocation snapshot for a genuinely confirmed deposit. Caller owns transaction. */
 export async function snapshotDeposit(c:PoolClient,input:{kind:DepositSource;sourceId:string;memberId:string;amount:number;confirmedAt:Date;asset:string;originalAmount:string;exchangeRate:string}){
+ await ensureHFMCoreSchema();
  const at=(await c.query("SELECT ma.agent_id,ma.organization_id AS agent_org_id,ma.sub_hq_id,o.parent_id,o.type,o.status,p.status AS parent_status FROM km_member_attributions ma JOIN km_organizations o ON o.id=ma.organization_id LEFT JOIN km_organizations p ON p.id=o.parent_id WHERE ma.user_id=$1 FOR SHARE OF ma",[input.memberId])).rows[0];
  // Unattributed / headquarters-direct deposits must not be silently credited to a salesperson.
  if(!at?.agent_id||!at.sub_hq_id||at.type!=="AGENT"||at.status!=="ACTIVE"||at.parent_status!=="ACTIVE")return {recorded:false,reason:"NO_ACTIVE_SUB_HQ_AGENT"};
