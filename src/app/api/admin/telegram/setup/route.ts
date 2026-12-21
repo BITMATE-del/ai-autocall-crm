@@ -3,13 +3,7 @@ import {request as httpsRequest} from "node:https";
 import {currentUser,isAdmin} from "@/lib/auth";
 export const dynamic="force-dynamic";
 
-const expectedWebhookUrl=()=>{
- // Use the Railway-generated hostname until custom DNS ownership and TLS are verified.
- // RAILWAY_PUBLIC_DOMAIN can contain a custom hostname or URL that is not yet active.
- const supplied=String(process.env.RAILWAY_PUBLIC_DOMAIN||"").trim().replace(/^https?:\/\//i,"").replace(/\/$/,"");
- const domain=/^[a-z0-9.-]+\.up\.railway\.app$/i.test(supplied)?supplied:"hfm-02-admin-production.up.railway.app";
- return "https://"+domain+"/api/telegram/webhook";
-};
+const expectedWebhookUrl=()=> "https://admin.hfm-kr.com/api/telegram/webhook";
 
 type TelegramResult={ok:boolean;result?:Record<string,unknown>;description?:string;error_code?:number};
 async function telegramCall(method:"setWebhook"|"getWebhookInfo",token:string,payload?:Record<string,unknown>):Promise<TelegramResult>{
