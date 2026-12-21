@@ -51,7 +51,7 @@ export async function GET(req:Request){
     try{const master=await getKisStockDirectory();found=withVerifiedListings([...found,...master.filter(x=>missing.includes(x.code))]);}
     catch{/* Keep verified records; never invent other codes. */}
    }
-   const names:Record<string,string>=Object.fromEntries(found.filter(x=>requested.has(x.code)).map(x=>[x.code,x.name]));
+   const names=Object.fromEntries(found.filter(x=>requested.has(x.code)).map(x=>[x.code,x.name]));
    if(codes.includes("0035SO")&&names["0035S0"])names["0035SO"]=names["0035S0"];
    return NextResponse.json({names,source},{headers:{"Cache-Control":"private, max-age=60"}});
   }
