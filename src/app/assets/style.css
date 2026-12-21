@@ -22,3 +22,27 @@
 .myStockIdentity strong{font-size:13px;font-weight:800;color:#273a52}
 .myStockIdentity small{font-size:11px;color:#8998ab;letter-spacing:.1px;font-weight:500}
 @media(max-width:640px){.myTable td:has(.myStockIdentity){min-width:118px;padding-left:12px;padding-right:10px}.myStockIdentity strong{font-size:13px}.myStockIdentity small{font-size:11px}}
+
+
+/* Portfolio: balance first, compact cards after it, no sideways document overflow. */
+@media(max-width:760px){
+ .myMain{padding:18px 12px 40px;min-width:0}
+ .myTitle{flex-wrap:wrap;align-items:flex-start;gap:12px}
+ .myTitle h1{font-size:23px}
+ .myCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .myBalance{grid-column:1/-1;min-height:0;padding:19px}
+ .myBalance>strong{font-size:27px;overflow-wrap:anywhere}
+ .myMetric{padding:15px;min-width:0}
+ .myMetric strong{font-size:19px;margin:12px 0}
+ .myColumns{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+ .myPanel{min-width:0}
+ .myPanelTitle{padding:15px;flex-wrap:wrap;gap:10px}
+ .myTable{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+ .myTabs{max-width:100%;overflow-x:auto}
+ .myTabs button{min-height:40px;white-space:nowrap}
+ .myProfileBody{padding:16px}
+ .myProfile dl{grid-template-columns:minmax(76px,.8fr) minmax(0,1.2fr)}
+ .myProfile dd{min-width:0;overflow-wrap:anywhere}
+ .fundingForm input,.fundingForm textarea{max-width:100%;min-width:0}
+}
+@media(max-width:380px){.myMetric{padding:12px}.myMetric strong{font-size:17px}.myMain{padding-inline:10px}}

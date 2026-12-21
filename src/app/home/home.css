@@ -59,3 +59,25 @@
 
 /* HFM CTA icon color only; existing sizing and layout unchanged */
 .kmHWelcomeActions a svg{color:#3468ba}
+
+
+/* HFM phone layout: market summary and cards read vertically, avoiding fixed min-width overflow. */
+@media(max-width:650px){
+ .kmHome,.kmHMain,.kmHWelcome,.kmHSection,.kmHColumns,.kmHStocks,.kmHIndexGrid,.kmHMarketPro,.kmHMarketBody,.kmHMoverGrid{min-width:0;max-width:100%}
+ .kmHMain{padding:15px 12px 42px;gap:13px}
+ .kmHWelcome{padding:22px 16px;flex-direction:column;align-items:stretch;gap:16px}
+ .kmHWelcome h1{font-size:21px;line-height:1.35}
+ .kmHWelcomeActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%}
+ .kmHWelcomeActions a{padding:12px 10px;min-width:0;justify-content:center;text-align:center;white-space:normal;font-size:12px}
+ .kmHSection{padding:17px 13px}
+ .kmHSectionTitle{align-items:flex-start;flex-wrap:wrap}
+ .kmHStocks,.kmHColumns,.kmHIndexGrid,.kmHMarketBody,.kmHMoverGrid{grid-template-columns:minmax(0,1fr)}
+ .kmHStock{min-width:0;padding:13px 11px}
+ .kmHStockPrice{min-width:0;flex:0 0 auto}
+ .kmHBalance{font-size:25px}
+ .kmHAccountLinks{flex-wrap:wrap}
+ .kmHAccountLinks a{min-width:120px}
+ .kmHMarketStrip{overflow-x:auto;max-width:100%;overscroll-behavior-x:contain}
+ .kmHMoverSection{padding:17px 13px}
+}
+@media(max-width:375px){.kmHWelcomeActions a{font-size:11px}.kmHStockPrice strong{font-size:12px}}

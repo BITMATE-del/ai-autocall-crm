@@ -69,3 +69,24 @@
 /* Four duration choices without four cramped horizontal columns */
 .ct .choice.cfdDurations{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .ct .choice.cfdDurations button.time{width:100%;min-width:0;min-height:43px;justify-content:center;white-space:nowrap}
+
+
+/* Touch-friendly CFD order form, uninterrupted chart and scrollable trade records. */
+@media(max-width:760px){
+ .ct main{padding:14px 12px 40px;min-width:0}
+ .ct .columns{grid-template-columns:minmax(0,1fr);gap:12px}
+ .ct .panel,.ct .chartBody,.ct .fields,.ct .records{min-width:0;max-width:100%}
+ .ct .headline{gap:10px;align-items:flex-start}
+ .ct .headline h1{font-size:23px}
+ .ct .coinSelect{gap:7px;padding:11px}
+ .ct .coinSelect button{min-height:42px;padding:9px 10px}
+ .ct .fields{padding:15px 13px}
+ .ct .choice.cfdDurations{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .ct .choice button{min-width:0;min-height:44px}
+ .ct .quick button{min-width:0;min-height:42px}
+ .ct .tvWidget{width:100%;min-width:0;max-width:100%;height:420px;min-height:420px;overflow:hidden}
+ .ct .tvWidget iframe{width:100%!important;max-width:100%!important;height:100%!important}
+ .ct .table{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+ .ct .cfdOrderActions .submit{min-height:48px;white-space:normal}
+}
+@media(max-width:380px){.ct .quick{gap:4px}.ct .quick button{font-size:11px;padding:9px 3px}.ct .tvWidget{height:360px;min-height:360px}}

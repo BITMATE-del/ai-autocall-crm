@@ -197,3 +197,33 @@ body{background:#ffffff}*{box-sizing:border-box}body{margin:0;background:var(--b
  .gridMain.hasStockOrderbook{display:flex;flex-direction:column}
  .gridMain.hasStockOrderbook>.leftColumn,.gridMain.hasStockOrderbook>.rightColumn{width:100%}
 }
+
+
+/* Preserve trading workspace widths inside mobile viewport. Only tables scroll horizontally. */
+@media(max-width:760px){
+ html,body{max-width:100%;overflow-x:clip}
+ .app,.wrap,.gridMain,.leftColumn,.rightColumn,.middleColumn,.panel,.stockBottomArea,.stockAssetRow{min-width:0;max-width:100%}
+ .wrap{padding:13px 11px 42px}
+ .banner{padding:13px 12px;gap:9px;flex-wrap:wrap}
+ .banner>span{max-width:100%;overflow-wrap:anywhere}
+ .topline{flex-wrap:wrap;align-items:flex-start}
+ .symbolInfo{min-width:0}
+ .symbolTitle,.bigPrice{overflow-wrap:anywhere}
+ .stats{width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+ .stat{padding:0 12px;flex:none}
+ .tabs{overflow-x:auto;overscroll-behavior-x:contain;gap:17px;max-width:100%}
+ .tabs button{flex:none;white-space:nowrap}
+ .gridMain,.gridMain.hasStockOrderbook{display:flex;flex-direction:column;gap:11px}
+ .gridMain>.leftColumn,.gridMain>.rightColumn,.gridMain>.middleColumn{width:100%;min-width:0}
+ .panelHeading{padding:0 12px;min-width:0}
+ .toolbar{min-width:0}
+ .chartBody,.chartArea{width:100%;min-width:0}
+ .bottomPanels,.stockBottomArea .stockBottomPanels{display:grid;grid-template-columns:minmax(0,1fr)}
+ .tableWrap{max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+ .tbl{min-width:0}
+ .stockAssetRow .portfolio{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:15px}
+ .orderContent{padding:14px 11px}
+ .searchBox,.searchResults{max-width:100%}
+ .orderBtn{min-height:47px}
+}
+@media(max-width:400px){.wrap{padding-inline:9px}.symbolTitle{font-size:17px}.bigPrice{font-size:21px}}

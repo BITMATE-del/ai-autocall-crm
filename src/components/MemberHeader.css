@@ -31,3 +31,25 @@
 /* Original uploaded promo image placed in the white space next to HFM logo. */
 .kmMemberHeader .kmMemberBrandArea{display:flex;align-items:center;gap:16px;min-width:0;justify-self:start}.kmMemberHeader .kmMemberBrandBanner{width:224px;height:67px;max-width:none;object-fit:contain;object-position:left center;display:block;flex:0 0 auto}.kmMemberHeader .kmMemberBrandArea .kmMemberBrand{flex:0 0 auto}
 @media(max-width:1220px){.kmMemberHeader .kmMemberBrandBanner{width:170px;height:57px}.kmMemberHeader .kmMemberBrandArea{gap:8px}}@media(max-width:1080px){.kmMemberHeader .kmMemberBrandBanner{display:none!important}}
+
+
+/* Mobile navigation: all six sections remain accessible; logo and the supplied campaign banner retain their proportions. */
+@media(max-width:870px){
+ .kmMemberHeader{height:auto!important;min-height:0!important;grid-template-columns:minmax(0,1fr) auto!important;grid-template-rows:58px 44px 43px!important;padding:0 14px!important;column-gap:8px!important;row-gap:0!important}
+ .kmMemberHeader .kmMemberBrandArea{grid-column:1;grid-row:1 / span 2;display:grid;grid-template-rows:58px 44px;gap:0;min-width:0;width:100%;overflow:hidden}
+ .kmMemberHeader .kmMemberBrandArea .kmMemberBrand{grid-row:1;min-width:0}
+ .kmMemberHeader .kmMemberLogo{width:137px!important;height:52px!important;max-width:100%!important}
+ .kmMemberHeader .kmMemberBrandBanner{display:block!important;grid-row:2;width:min(265px,100%);height:40px;max-width:100%;min-width:0;object-fit:contain;object-position:left center}
+ .kmMemberHeader .kmMemberActions{grid-column:2;grid-row:1;gap:8px!important}
+ .kmMemberHeader .kmMemberNav{grid-column:1/-1!important;grid-row:3!important;display:flex!important;width:100%;max-width:100%!important;height:43px!important;justify-content:flex-start!important;overflow-x:auto!important;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch;gap:clamp(13px,4vw,26px)!important}
+ .kmMemberHeader .kmMemberNav::-webkit-scrollbar{display:none}
+ .kmMemberHeader .kmMemberNav a{flex:0 0 auto!important;font-size:12px!important;padding:0 3px!important;min-height:42px;touch-action:manipulation}
+ .kmMemberHeader .kmMemberNotifyPanel{position:fixed!important;right:12px!important;left:12px!important;top:56px!important;width:auto!important;max-height:65dvh!important;overflow:auto!important}
+}
+@media(max-width:400px){
+ .kmMemberHeader{padding:0 11px!important}
+ .kmMemberHeader .kmMemberBrandBanner{width:min(225px,100%)}
+ .kmMemberHeader .kmMemberLogo{width:126px!important;height:50px!important}
+ .kmMemberHeader .kmMemberNav{gap:16px!important}
+ .kmMemberHeader .kmMemberActions{gap:5px!important}
+}
