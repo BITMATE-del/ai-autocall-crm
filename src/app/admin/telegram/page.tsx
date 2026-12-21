@@ -22,7 +22,8 @@ export default function Page(){
  }catch(e){setStatus(String(e))}}
  return <><div className="am-heading"><h1>텔레그램 운영 알림</h1></div>
  <section style={{background:"white",padding:20,borderRadius:12,marginBottom:14,maxWidth:730}}>
-  <p>Vercel 환경변수에 봇 토큰 및 웹훅 인증키를 설정한 다음 연결하세요.</p>
+  <p>Railway 신규 HFM 관리자 서비스의 Variables에 HFM_TELEGRAM_BOT_TOKEN 및 HFM_TELEGRAM_WEBHOOK_SECRET을 등록한 다음 봇 웹훅을 연결하세요.</p>
+  <p style={{fontSize:12,color:"#67768a",lineHeight:1.7}}>Railway → meta5ft-hfm-02 → hfm-02-admin → Variables에서 설정합니다. 웹훅은 신규 HFM 관리자 도메인으로만 연결되며 기존 META5FT 서버에는 영향을 주지 않습니다.</p>
   <button disabled={busy} onClick={setup}>{busy?"연결 중":"봇 웹훅 연결"}</button>{" "}<button onClick={checkWebhook}>웹훅 상태 확인</button>
   {webhook&&<p>웹훅: {webhook.configuredUrl===webhook.expectedUrl?"정상":"설정 불일치"} · 대기 업데이트: {webhook.pendingUpdates??"확인 불가"}{webhook.lastErrorMessage?" · 최근 오류: "+webhook.lastErrorMessage:""}</p>}
   {status&&<p role="status">{status}</p>}
