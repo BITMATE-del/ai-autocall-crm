@@ -5,7 +5,7 @@ import {Bell} from "lucide-react";
 import {useEffect,useState} from "react";
 import ProfileShortcut from "@/components/ProfileShortcut";
 import "./MemberHeader.css";
-const links=[{href:"/home",label:"홈"},{href:"/",label:"국내주식"},{href:"/cfd",label:"CFD 마진거래"},{href:"/assets",label:"내 자산"},{href:"/unlisted",label:"비상장 보유"},{href:"/support",label:"고객센터"}];
+const links=[{href:"/home",label:"홈"},{href:"/",label:"국내주식"},{href:"/cfd",label:"CFD 마진거래"},{href:"/assets",label:"내 자산"},{href:"/unlisted",label:"IPO 청약"},{href:"/support",label:"고객센터"}];
 export default function MemberHeader(){
  const pathname=usePathname();
  const [open,setOpen]=useState(false);
