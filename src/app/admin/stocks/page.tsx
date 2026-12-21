@@ -27,7 +27,7 @@ export default function StockCatalogAdmin(){
   <div style={{display:"flex",gap:10,flexWrap:"wrap",marginBottom:14}}>
    <input aria-label="종목명·코드 검색" value={query} onChange={e=>{setQuery(e.target.value);setPage(1)}} placeholder="한글·영문 종목명 또는 6자리 코드" style={{...field,flex:"1 1 240px"}}/>
    <Link href="/admin/stock-events" style={{...field,textDecoration:"none",fontWeight:700}}>주식 이벤트 지급</Link>
-   <Link href="/admin/holdings" style={{...field,textDecoration:"none",fontWeight:700}}>보유종목 관리</Link>
+   <Link href="/admin/purchase-corrections?kind=STOCK" style={{...field,textDecoration:"none",fontWeight:700}}>보유종목 관리</Link>
   </div>
   {error&&<p role="alert" style={{color:"#a33b48",padding:12,background:"#fff1f2",borderRadius:8}}>{error}</p>}
   <p style={{fontSize:12,color:"#64748b",marginBottom:9}}>{busy?"종목 조회 중":total.toLocaleString("ko-KR")+"개 조회"} · {source||"목록 출처 확인 중"}</p>
