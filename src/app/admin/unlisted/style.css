@@ -13,3 +13,17 @@
 .ul-stock-none,.ul-stock-tip{display:block;padding:11px;color:#8994a4;font-size:12px}
 .ul-stock-selected{color:#217052;font-size:11px;line-height:1.4}
 @media(max-width:600px){.ul-stock-results{max-height:220px}.ul-stock-results>button{min-height:44px}}
+
+/* Immediate, explicit stock recall action in member holdings management. */
+.ul-recall-open{white-space:nowrap;border:1px solid #d7a8ae!important;background:#fff6f6!important;color:#a9424d!important;border-radius:7px!important;font-size:12px!important;padding:9px 12px!important;font-weight:750!important}
+.ul-recall-open:hover{background:#ffedf0!important}
+.ul-recall-open:disabled{opacity:.35!important}
+.ul-recall-form{margin-top:20px;border:1px solid #eed9da;border-radius:11px;padding:18px;background:#fffafa;max-width:620px}
+.ul-recall-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:14px}
+.ul-recall-heading strong{font-size:15px;color:#793d43}
+.ul-recall-heading p{font-size:12px;color:#8a7b7c;margin:5px 0 0}
+.ul-panel .ul-recall-close{background:white!important;color:#7b6d6e!important;border:1px solid #e4d6d6!important;white-space:nowrap;font-size:12px}
+.ul-recall-form .ul-field input{max-width:240px}
+.ul-recall-actions{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.ul-panel .ul-recall-confirm{background:#ad4551!important;color:#fff!important}
+@media(max-width:600px){.ul-recall-form{padding:13px}.ul-recall-form .ul-field input{max-width:100%;font-size:16px}.ul-recall-actions button{min-height:44px}}
