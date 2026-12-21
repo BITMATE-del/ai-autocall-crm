@@ -29,7 +29,7 @@ export async function listSignupApprovals(req:Request,kind:"hq"|"partner"){
    const actor=authorized.actor;
    const scope=scopeCondition(actor,"ma",2);
    const details=await database().query(`SELECT a.user_id,a.status,a.created_at,u.username,p.legal_name,p.birth_date,
-    p.phone_ciphertext,p.referral,p.bank,p.account_ciphertext,p.securities_account_ciphertext,p.account_holder,p.bank_verified,
+    p.phone_ciphertext,p.referral,p.bank,p.account_ciphertext,p.securities_account_ciphertext,p.securities_broker,p.account_holder,p.bank_verified,
     ma.organization_id,org.name AS organization_name,agent.username AS agent_username,
     suborg.name AS sub_hq_name
     FROM km_signup_approvals a
@@ -50,7 +50,7 @@ export async function listSignupApprovals(req:Request,kind:"hq"|"partner"){
    return NextResponse.json({application:{
     user_id:row.user_id,username:row.username,status:row.status,created_at:row.created_at,
     legal_name:row.legal_name,birth_date:row.birth_date,phone,referral:row.referral,
-    bank:row.bank,account,securitiesAccount,account_holder:row.account_holder,bank_verified:row.bank_verified,
+    bank:row.bank,account,securitiesAccount,securitiesBroker:row.securities_broker||null,account_holder:row.account_holder,bank_verified:row.bank_verified,
     organization_name:row.organization_name,agent_username:row.agent_username,sub_hq_name:row.sub_hq_name
    }},{headers:{"Cache-Control":"no-store, private","Pragma":"no-cache"}});
   }
