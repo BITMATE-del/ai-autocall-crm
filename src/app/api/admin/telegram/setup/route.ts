@@ -4,8 +4,10 @@ import {currentUser,isAdmin} from "@/lib/auth";
 export const dynamic="force-dynamic";
 
 const expectedWebhookUrl=()=>{
- const domain=String(process.env.RAILWAY_PUBLIC_DOMAIN||"hfm-02-admin-production.up.railway.app").trim();
- if(!/^[a-z0-9.-]+\.up\.railway\.app$/i.test(domain))throw Error("RAILWAY_DOMAIN_NOT_ALLOWED");
+ // Use the Railway-generated hostname until custom DNS ownership and TLS are verified.
+ // RAILWAY_PUBLIC_DOMAIN can contain a custom hostname or URL that is not yet active.
+ const supplied=String(process.env.RAILWAY_PUBLIC_DOMAIN||"").trim().replace(/^https?:\/\//i,"").replace(/\/$/,"");
+ const domain=/^[a-z0-9.-]+\.up\.railway\.app$/i.test(supplied)?supplied:"hfm-02-admin-production.up.railway.app";
  return "https://"+domain+"/api/telegram/webhook";
 };
 
