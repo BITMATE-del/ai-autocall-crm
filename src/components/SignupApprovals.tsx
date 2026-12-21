@@ -1,7 +1,7 @@
 "use client";
 import {useCallback,useEffect,useState} from "react";
 type Application={user_id:string;username:string;legal_name:string|null;status:string;created_at:string;decided_at:string|null;organization_name:string|null;decided_by_username:string|null;decision_note:string|null};
-type ApplicationDetail={user_id:string;username:string;status:string;created_at:string;legal_name:string;birth_date:string;phone:string;referral:string|null;bank:string;account:string;account_holder:string;bank_verified:boolean;organization_name:string|null;agent_username:string|null;sub_hq_name:string|null};
+type ApplicationDetail={user_id:string;username:string;status:string;created_at:string;legal_name:string;birth_date:string;phone:string;referral:string|null;bank:string;account:string;securitiesAccount:string|null;account_holder:string;bank_verified:boolean;organization_name:string|null;agent_username:string|null;sub_hq_name:string|null};
 const date=(s:string|null)=>s?new Date(s).toLocaleString("ko-KR",{timeZone:"Asia/Seoul"}):"—";
 const labels:Record<string,string>={PENDING:"승인 대기",APPROVED:"승인 완료",REJECTED:"가입 거절"};
 export default function SignupApprovals({scope}:{scope:"admin"|"partner"}){
@@ -55,7 +55,7 @@ export default function SignupApprovals({scope}:{scope:"admin"|"partner"}){
     {([
       ["아이디",detail.username],["이름 (실명)",detail.legal_name],["생년월일",detail.birth_date?String(detail.birth_date).slice(0,10):null],
       ["전화번호",detail.phone],["추천코드",detail.referral||"없음"],["은행",detail.bank],
-      ["계좌번호",detail.account],["예금주",detail.account_holder],["계좌 명의 확인",detail.bank_verified?"확인됨":"별도 확인 필요"],
+      ["계좌번호",detail.account],["증권계좌번호 (선택)",detail.securitiesAccount||"미입력"],["예금주",detail.account_holder],["계좌 명의 확인",detail.bank_verified?"확인됨":"별도 확인 필요"],
       ["소속 조직",detail.organization_name||"본사 직속"],["담당 영업자",detail.agent_username||"없음"],["부본사",detail.sub_hq_name||"없음"],
       ["가입 신청 일시",date(detail.created_at)],["신청 상태",labels[detail.status]||detail.status]
     ] as [string,string|null][]).map(([label,value])=><div key={label} style={{minWidth:0,borderBottom:"1px solid #edf1f6",paddingBottom:10}}>
