@@ -10,7 +10,7 @@ export default function Page(){
  const r=await fetch("/api/admin/telegram/setup",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
  const j=await r.json();if(!r.ok)throw Error(j.message||j.error||"웹훅 연결 실패");setStatus("웹훅 연결 완료");
  }catch(e){setStatus(e instanceof Error?e.message:"연결 실패")}finally{setBusy(false)}}
- async function checkWebhook(){try{const r=await fetch("/api/admin/telegram/setup",{cache:"no-store"});const j=await r.json().catch(()=>null);if(!r.ok||!j?.ok)throw Error(j?.error||"연결 상태 확인 실패");setWebhook(j);setStatus(j.configuredUrl===j.expectedUrl?"웹훅 주소 정상":"웹훅 주소 확인 필요")}catch(e){setStatus(e instanceof Error?e.message:"상태 확인 실패")}}
+ async function checkWebhook(){try{const r=await fetch("/api/admin/telegram/setup",{cache:"no-store"});const j=await r.json().catch(()=>null);if(!r.ok||!j?.ok)throw Error(j?.message||j?.error||"연결 상태 확인 실패");setWebhook(j);setStatus(j.configuredUrl===j.expectedUrl?"웹훅 주소 정상":"웹훅 주소 확인 필요")}catch(e){setStatus(e instanceof Error?e.message:"상태 확인 실패")}}
  async function list(){try{const r=await fetch("/api/admin/telegram/manage",{cache:"no-store"});const j=await r.json();if(!r.ok)throw Error(j.error);setConnections(j.connections||[]);setListed(true)}catch(e){setStatus(String(e))}}
  async function action(kind:"test"|"delete",x:Connection){
  if(kind==="delete"&&!confirm("이 연결의 알림 수신을 해제할까요?"))return;
