@@ -75,6 +75,20 @@ const {Client}=require('pg'),{randomBytes,createHmac}=require('node:crypto');
  },5000);
  if(process.env.KM_SERVICE_MODE==='admin'){
   setTimeout(()=>require('./hfm-telegram-bootstrap.cjs').run().catch(err=>console.error('HFM_TG_BOOTSTRAP_ERROR',String(err.code||err.message).slice(0,80))),6000).unref();
+  let dispatchBusy=false;
+  const dispatchOnce=async()=>{
+   const secret=process.env.HFM_TELEGRAM_WEBHOOK_SECRET;
+   if(dispatchBusy||!secret||secret.length<16)return;
+   dispatchBusy=true;
+   try{
+    const response=await fetch('http://127.0.0.1:'+(process.env.PORT||8080)+'/api/telegram/dispatch',{
+     headers:{authorization:'Bearer '+secret},signal:AbortSignal.timeout(20000),cache:'no-store'});
+    if(!response.ok)console.error('HFM_TG_DISPATCH_STATUS',response.status);
+   }catch(err){console.error('HFM_TG_DISPATCH_POLL_FAILED',String(err.code||err.message).slice(0,80))}
+   finally{dispatchBusy=false}
+  };
+  setTimeout(dispatchOnce,12000).unref();
+  setInterval(dispatchOnce,12000).unref();
  }
  require('./hfm-ipo-sync.cjs').start();
  process.argv[1]=require.resolve('next/dist/bin/next');process.argv.splice(2,0,'start');require(process.argv[1]);

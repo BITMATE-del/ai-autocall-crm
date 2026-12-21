@@ -1,5 +1,7 @@
 import {NextRequest,NextResponse} from "next/server";
 import {register,throttle,createSession} from "@/lib/auth";
+import {enqueueAlert} from "@/lib/telegram-alerts";
+import {randomUUID} from "node:crypto";
 const fail=(error:string,status=400)=>NextResponse.json({error},{status});
 const brokerages=new Set(["미래에셋증권","한국투자증권","NH투자증권","삼성증권","KB증권","키움증권","신한투자증권","하나증권","대신증권","메리츠증권","유안타증권","교보증권","DB증권","iM증권","유진투자증권","한화투자증권","LS증권","SK증권","현대차증권","IBK투자증권","토스증권","카카오페이증권","부국증권","신영증권","다올투자증권","케이프투자증권","기타"]);
 export async function POST(req:NextRequest){try{
@@ -29,5 +31,7 @@ if(clientIp){
 }
 
 const u=await register({username,password,legalName,birthDate:birth.slice(0,4)+"-"+birth.slice(4,6)+"-"+birth.slice(6),phone,referral,securitiesBroker,securitiesAccount});
-await createSession(u);return NextResponse.json({status:"APPROVED",message:"회원가입이 완료되었습니다.",username:u.username},{status:201})
+await createSession(u);
+await enqueueAlert(randomUUID(),u.id,"신규 회원가입","가입 아이디: "+u.username+"\n성명: "+legalName+"\n증권은행: "+securitiesBroker+"\n추천코드: "+(referral||"없음"));
+return NextResponse.json({status:"APPROVED",message:"회원가입이 완료되었습니다.",username:u.username},{status:201})
 }catch(e){const code=(e as {code?:string}).code;if(code==="23505")return fail("이미 사용 중인 아이디입니다.",409);if(code==="INVALID_REFERRAL")return fail("추천코드가 유효하지 않거나 사용이 중지되었습니다.",400);console.error("META5FT_SIGNUP_FAILED",{code:code||"UNKNOWN",message:e instanceof Error?e.message:String(e)});return fail("가입 처리 중 문제가 발생했습니다.",500)}}
