@@ -8,7 +8,7 @@ type Position={member_id:string;security_id:string;qty:string;reserved:string;av
 type Event={id:string;action:string;qty:string;unit_price:string;created_at:string;code:string;username:string};
 type Transfer={id:string;qty:string;status:string;username:string;name:string;code:string;requested_at:string;broker:string;account_masked:string;external_confirmed:boolean};
 type Data={securities:Security[];members:Member[];positions:Position[];events:Event[];transfers:Transfer[]};
-const types=[["UNLISTED","비상장"],["IPO","공모주"],["PRE_IPO","상장예정주"]],stages=[["PREPARING","상장준비"],["UPCOMING","청약예정"],["OFFERING","공모진행"],["LISTED","상장완료"]],actions=[["GRANT","지급"],["RESERVE","예정주 예약"],["CONFIRM","예약 확정·지급"],["CANCEL","예약 취소"],["RECALL","회수"],["BUY","매수 기록"],["SELL","매도 기록"],["AVG","평균단가 조정"]];
+const types=[["UNLISTED","비상장"],["IPO","공모주"],["PRE_IPO","상장예정주"]],stages=[["PREPARING","상장준비"],["UPCOMING","청약예정"],["OFFERING","공모진행"],["LISTED","상장완료"]],actions=[["GRANT","지급"],["RESERVE","예정주 예약"],["CONFIRM","예약 확정·지급"],["CANCEL","예약 취소"],["RECALL","회수"],["BUY","매수 기록"],["SELL","매도 기록"],["AVG","평균단가 조정"],["VERIFIED_INBOUND","입고 · 외부 확인"]];
 const blank={id:"",code:"",name:"",type:"UNLISTED",stage:"PREPARING",visibility:"DRAFT",offerMin:"0",offerMax:"0",referenceBuy:"0",referenceSell:"0",starts:"",ends:"",underwriter:"",description:"",logoData:""};
 const won=(x:unknown)=>Number(x||0).toLocaleString("ko-KR",{maximumFractionDigits:2})+"원";
 export default function UnlistedAdmin(){
