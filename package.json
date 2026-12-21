@@ -4,8 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "npm run test:regression && next build --webpack",
-    "start": "next start",
+    "build": "npm run test:regression && node scripts/hfm-overlay.mjs && next build --webpack",
+    "start": "node scripts/hfm-start.cjs",
     "typecheck": "tsc --noEmit",
     "test:regression": "node scripts/check-meta5ft-regressions.mjs"
   },
