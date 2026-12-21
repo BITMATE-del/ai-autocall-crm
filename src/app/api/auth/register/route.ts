@@ -1,5 +1,5 @@
 import {NextRequest,NextResponse} from "next/server";
-import {register,throttle} from "@/lib/auth";
+import {register,throttle,createSession} from "@/lib/auth";
 const fail=(error:string,status=400)=>NextResponse.json({error},{status});
 const banks=new Set(["KB국민은행","신한은행","우리은행","하나은행","NH농협은행","IBK기업은행","SC제일은행","카카오뱅크","케이뱅크","토스뱅크","부산은행","대구은행","경남은행","광주은행","전북은행","제주은행","수협은행","우체국","새마을금고","신협"]);
 export async function POST(req:NextRequest){try{
@@ -30,5 +30,5 @@ if(clientIp){
 }
 
 const u=await register({username,password,legalName,birthDate:birth.slice(0,4)+"-"+birth.slice(4,6)+"-"+birth.slice(6),phone,referral,bank,account,holder,securitiesAccount});
-return NextResponse.json({status:"PENDING",message:"가입승인 대기중입니다.",username:u.username},{status:201})
+await createSession(u);return NextResponse.json({status:"APPROVED",message:"회원가입이 완료되었습니다.",username:u.username},{status:201})
 }catch(e){const code=(e as {code?:string}).code;if(code==="23505")return fail("이미 사용 중인 아이디입니다.",409);if(code==="INVALID_REFERRAL")return fail("추천코드가 유효하지 않거나 사용이 중지되었습니다.",400);console.error("META5FT_SIGNUP_FAILED",{code:code||"UNKNOWN",message:e instanceof Error?e.message:String(e)});return fail("가입 처리 중 문제가 발생했습니다.",500)}}
