@@ -28,6 +28,7 @@ export function ensureUnlisted(){return pending??(pending=(async()=>{
  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),actor_id UUID NOT NULL REFERENCES km_users(id),
  action TEXT NOT NULL,security_id UUID REFERENCES hfm_unlisted_securities(id),member_id UUID REFERENCES km_users(id),
  detail JSONB NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
+ for(const field of ["catalog_origin TEXT NOT NULL DEFAULT 'MANUAL'","catalog_category TEXT NOT NULL DEFAULT ''","catalog_english_name TEXT NOT NULL DEFAULT ''","catalog_stock_type TEXT NOT NULL DEFAULT ''","catalog_source_url TEXT","catalog_asof TEXT","catalog_synced_at TIMESTAMPTZ"])await d.query('ALTER TABLE hfm_unlisted_securities ADD COLUMN IF NOT EXISTS '+field);
 })().catch(e=>{pending=undefined;throw e}));}
 export const allowedTypes=['UNLISTED','IPO','PRE_IPO'];
 export const allowedStages=['PREPARING','UPCOMING','OFFERING','LISTED'];
