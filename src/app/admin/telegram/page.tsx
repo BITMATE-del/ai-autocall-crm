@@ -11,6 +11,14 @@ export default function Page(){
  const j=await r.json();if(!r.ok)throw Error(j.message||j.error||"웹훅 연결 실패");setStatus("웹훅 연결 완료");
  }catch(e){setStatus(e instanceof Error?e.message:"연결 실패")}finally{setBusy(false)}}
  async function checkWebhook(){try{const r=await fetch("/api/admin/telegram/setup",{cache:"no-store"});const j=await r.json().catch(()=>null);if(!r.ok||!j?.ok)throw Error(j?.message||j?.error||"연결 상태 확인 실패");setWebhook(j);setStatus(j.configuredUrl===j.expectedUrl?"웹훅 주소 정상":"웹훅 주소 확인 필요")}catch(e){setStatus(e instanceof Error?e.message:"상태 확인 실패")}}
+ async function dispatchNow(){
+  setBusy(true);setStatus("");
+  try{const r=await fetch("/api/admin/telegram/flush",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.message||j.error||"알림 전송 확인 실패");
+  setStatus("알림 전송 점검 완료 · 발송 "+Number(j.sent||0)+"건");
+  await list();
+  }catch(e){setStatus(e instanceof Error?e.message:"전송 점검 실패")}finally{setBusy(false)}
+ }
  async function list(){try{const r=await fetch("/api/admin/telegram/manage",{cache:"no-store"});const j=await r.json();if(!r.ok)throw Error(j.error);setConnections(j.connections||[]);setListed(true)}catch(e){setStatus(String(e))}}
  async function action(kind:"test"|"delete",x:Connection){
  if(kind==="delete"&&!confirm("이 연결의 알림 수신을 해제할까요?"))return;
@@ -31,7 +39,7 @@ export default function Page(){
  <TelegramPairing admin/>
  <section style={{background:"white",padding:20,borderRadius:12,marginTop:18,maxWidth:900}}>
  <h2>수신 담당자 관리</h2>
- <button onClick={list}>연결 현황 새로고침</button>
+ <button onClick={list}>연결 현황 새로고침</button>{" "}<button disabled={busy} onClick={dispatchNow}>대기 알림 즉시 전송·점검</button>
  {listed&&<div style={{overflowX:"auto",marginTop:15}}><table style={{width:"100%",borderCollapse:"collapse"}}>
  <thead><tr><th>구분</th><th>수신 범위</th><th>채팅 식별자</th><th>관리</th></tr></thead><tbody>
  {connections.map((x,i)=><tr key={x.chat_id+x.role+i}>
