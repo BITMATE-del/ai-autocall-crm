@@ -11,7 +11,7 @@ type ResponseData={account:{username:string;name:string};holdings:Holding[];even
 const KR=(n:number)=>Math.round(n).toLocaleString("ko-KR")+"원";
 const SIGN=(n:number)=>n>0?"+"+KR(n):n<0?"-"+KR(Math.abs(n)):"+0원";
 const DATE=(s:string)=>new Date(s).toLocaleString("ko-KR",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"});
-const ACTION:Record<string,string>={GRANT:"입고 · 지급",BUY:"입고 · 매수",CONFIRM:"입고 · 예약 확정",RESERVE:"예약 등록",CANCEL:"예약 취소",RECALL:"출고 · 회수",SELL:"출고 · 매도",TRANSFER_OUT:"출고 완료",VERIFIED_INBOUND:"입고 · 외부 확인",AVG:"평균단가 변경"};
+const ACTION:Record<string,string>={GRANT:"입고 · 지급",BUY:"입고 · 매수",CONFIRM:"입고 · 예약 확정",RESERVE:"예약 등록",CANCEL:"예약 취소",RECALL:"보유수량 조정",SELL:"출고 · 매도",TRANSFER_OUT:"이전완료",VERIFIED_INBOUND:"입고 · 외부 확인",AVG:"평균단가 변경"};
 function valuation(h:Holding){const price=Number(h.offer_max)>0?Number(h.offer_max):Number(h.offer_min);return price>0?price*Number(h.qty):null}
 export default function UnlistedMyPage(){
  const [data,setData]=useState<ResponseData|null>(null),[error,setError]=useState(""),[message,setMessage]=useState(""),[busy,setBusy]=useState(false),[selected,setSelected]=useState(""),[qty,setQty]=useState("");
