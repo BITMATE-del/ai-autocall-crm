@@ -46,7 +46,7 @@ async function refresh(){
     const result=await c.query(`INSERT INTO hfm_unlisted_securities(code,name,type,stage,visibility,offer_min,offer_max,starts_on,ends_on,underwriter,description,catalog_origin,catalog_category,catalog_asof,catalog_listing_date,catalog_synced_at,catalog_source_url)
     SELECT t.code,t.name,t.type,t.stage,'PUBLISHED',t.offer_min,t.offer_max,t.starts_on::date,t.ends_on::date,t.underwriter,t.description,'IPO_PUBLIC_FEED','공모주',t.source_asof,t.listing_date::date,NOW(),t.source_url
     FROM jsonb_to_recordset($1::jsonb) t(code text,name text,type text,stage text,offer_min numeric,offer_max numeric,starts_on text,ends_on text,underwriter text,description text,source_asof text,listing_date text,source_url text)
-    ON CONFLICT(code) DO UPDATE SET type=EXCLUDED.type,stage=EXCLUDED.stage,
+    ON CONFLICT(code) DO UPDATE SET catalog_origin=EXCLUDED.catalog_origin,type=EXCLUDED.type,stage=EXCLUDED.stage,
       offer_min=EXCLUDED.offer_min,offer_max=EXCLUDED.offer_max,starts_on=EXCLUDED.starts_on,
       ends_on=EXCLUDED.ends_on,underwriter=EXCLUDED.underwriter,
       catalog_listing_date=EXCLUDED.catalog_listing_date,catalog_asof=EXCLUDED.catalog_asof,
