@@ -15,7 +15,7 @@ export async function GET(req:Request){
  const actor=await actorFor(u.id!);if(!actor?.org)return fail("FORBIDDEN",403);
  const r=await database().query(`SELECT p.user_id,p.symbol,p.qty,p.cost_krw AS amount,u.username,u.email
  FROM km_stock_positions p JOIN km_users u ON u.id=p.user_id
- WHERE EXISTS(SELECT 1 FROM km_member_attributions ma WHERE ma.user_id=p.user_id AND (ma.organization_id=$2 OR ($3='SUB_HQ' AND ma.sub_hq_id=$2))) AND p.qty>0 AND p.symbol ~ '^[A-Za-z0-9]{6}
+ WHERE EXISTS(SELECT 1 FROM km_member_attributions ma WHERE ma.user_id=p.user_id AND (ma.organization_id=$2 OR ($3='SUB_HQ' AND ma.sub_hq_id=$2))) AND p.qty>0 AND p.symbol ~ '^[A-Za-z0-9]{6}$'
  AND ($1='' OR u.email ILIKE '%'||$1||'%' OR u.username ILIKE '%'||$1||'%' OR u.id::text ILIKE '%'||$1||'%' OR p.symbol ILIKE '%'||$1||'%')
  ORDER BY u.username,p.symbol LIMIT 100`,[q,actor.org,actor.role]);
  return NextResponse.json({kind:"STOCK",rows:r.rows.map(x=>({...x,id:x.user_id+":"+x.symbol,status:"HELD"}))},{headers:{"Cache-Control":"no-store"}})
