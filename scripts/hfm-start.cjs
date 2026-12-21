@@ -73,6 +73,9 @@ const {Client}=require('pg'),{randomBytes,createHmac}=require('node:crypto');
    }catch{ console.log('HFM02_CHECK',path,'failed') }
   }));
  },5000);
+ if(process.env.KM_SERVICE_MODE==='admin'){
+  setTimeout(()=>require('./hfm-telegram-bootstrap.cjs').run().catch(err=>console.error('HFM_TG_BOOTSTRAP_ERROR',String(err.code||err.message).slice(0,80))),6000).unref();
+ }
  require('./hfm-ipo-sync.cjs').start();
  process.argv[1]=require.resolve('next/dist/bin/next');process.argv.splice(2,0,'start');require(process.argv[1]);
 })().catch(e=>{console.error('Startup failed',e.code||e.name);process.exit(1)});
