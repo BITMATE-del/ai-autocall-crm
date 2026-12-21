@@ -27,9 +27,9 @@ export async function POST(req:Request){const actor=await admin();if(!actor)retu
   const offerMin=money(b.offerMin),offerMax=money(b.offerMax),referenceBuy=money(b.referenceBuy),referenceSell=money(b.referenceSell);
   if(Number(offerMax)>0&&Number(offerMax)<Number(offerMin))return error('INVALID_OFFER_RANGE');
   const starts=string(b.starts,10)||null,ends=string(b.ends,10)||null;
-  for(const date of [starts,ends])if(date&&(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||new Date(date).toISOString().slice(0,10)!==date))return error('INVALID_DATE');
+  for(const date of [starts,ends])if(date&&(!/^\d{4}-\d{2}-\d{2}$/.test(date)||new Date(date).toISOString().slice(0,10)!==date))return error('INVALID_DATE');
   if(starts&&ends&&starts>ends)return error('INVALID_DATES');
-  const logo=string(b.logoData,1200000);if(logo&&!/^data:image\\/(png|jpeg|webp);base64,[a-zA-Z0-9+/=]+$/.test(logo))return error('INVALID_LOGO');
+  const logo=string(b.logoData,1200000);if(logo&&!/^data:image\/(png|jpeg|webp);base64,[a-zA-Z0-9+/=]+$/.test(logo))return error('INVALID_LOGO');
   const id=string(b.id,80),underwriter=string(b.underwriter,100),description=string(b.description,2000);
   const c=await d.connect();try{await c.query('BEGIN');
    let result;

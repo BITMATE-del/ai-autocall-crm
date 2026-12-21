@@ -32,4 +32,4 @@ export function ensureUnlisted(){return pending??(pending=(async()=>{
 export const allowedTypes=['UNLISTED','IPO','PRE_IPO'];
 export const allowedStages=['PREPARING','UPCOMING','OFFERING','LISTED'];
 export function integer(x:unknown,max=100000000){const n=Number(x);if(!Number.isSafeInteger(n)||n<0||n>max)throw Error('INVALID_QUANTITY');return n;}
-export function money(x:unknown){const v=String(x??'');if(!/^(0|[1-9]\\d{0,11})(\\.\\d{1,2})?$/.test(v))throw Error('INVALID_PRICE');return v;}
+export function money(x:unknown){const v=String(x??'');if(!/^(0|[1-9]\d{0,11})(\.\d{1,2})?$/.test(v))throw Error('INVALID_PRICE');return v;}
