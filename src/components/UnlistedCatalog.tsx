@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useState} from "react";
+import Link from "next/link";
 import "./UnlistedCatalog.css";
 type Stock={id:string;code:string;name:string;type:string;stage:string;category:string;english_name:string;source_asof:string|null;logo_url:string|null;offer_min:string;offer_max:string};
 type Catalog={count:number;page:number;limit:number;items:Stock[]};
@@ -17,7 +18,7 @@ export default function UnlistedCatalog(){
   <div className="uc-filters">{[["","전체"],["UNLISTED","비상장"],["IPO","공모주"],["PRE_IPO","상장예정주"]].map(([v,t])=><button key={v} className={kind===v?"active":""} onClick={()=>{setKind(v);setPage(1)}} type="button">{t}</button>)}</div>
   {loading?<p className="uc-muted">종목을 조회하고 있습니다.</p>:err?<p className="uc-error">{err}</p>:data?.items.length===0?<p className="uc-muted">검색된 종목이 없습니다.</p>:<div className="uc-list">{data?.items.map(s=><div key={s.id} className="uc-row">
    <div className="uc-name">{s.logo_url?<img src={s.logo_url} alt="" loading="lazy" referrerPolicy="no-referrer"/>:<span className="uc-letter">{s.name.charAt(0)}</span>}<div><strong>{s.name}</strong><small>{s.code}{s.english_name?" · "+s.english_name:""}</small></div></div>
-   <div className="uc-category">{s.category||"기타"}</div><div className="uc-type">{labels[s.type]||"비상장"}</div>
+   <div className="uc-category">{s.category||"기타"}</div><div className="uc-type">{labels[s.type]||"비상장"}</div><Link className="uc-inbound-btn" href={"/unlisted/inbound?code="+encodeURIComponent(s.code)}>입고신청</Link>
   </div>)}</div>}
   {pages>1&&<div className="uc-pages"><button disabled={page<=1||loading} type="button" onClick={()=>setPage(p=>p-1)}>이전</button><span>{page.toLocaleString("ko-KR")} / {pages.toLocaleString("ko-KR")}</span><button disabled={page>=pages||loading} type="button" onClick={()=>setPage(p=>p+1)}>다음</button></div>}
  </section>
