@@ -32,7 +32,7 @@ export async function POST(req:Request){
    const p=(await c.query("SELECT qty,reserved,cost FROM hfm_unlisted_positions WHERE member_id=$1 AND security_id=$2 FOR UPDATE",[reqRow.member_id,reqRow.security_id])).rows[0];
    const newQty=BigInt(p.qty)+BigInt(reqRow.qty);
    const newCost=Number(p.cost)+Number(reqRow.declared_unit_price)*Number(reqRow.qty);
-   if(newQty>1000000000n||!Number.isFinite(newCost)||newCost>1e16)throw Error("POSITION_OVERFLOW");
+   if(newQty>BigInt(1000000000)||!Number.isFinite(newCost)||newCost>1e16)throw Error("POSITION_OVERFLOW");
    await c.query("UPDATE hfm_unlisted_positions SET qty=$3,cost=$4,updated_at=NOW() WHERE member_id=$1 AND security_id=$2",[reqRow.member_id,reqRow.security_id,newQty.toString(),newCost.toFixed(2)]);
    await c.query("INSERT INTO hfm_unlisted_events(member_id,security_id,action,qty,unit_price,before_state,after_state,actor_id) VALUES($1,$2,'VERIFIED_INBOUND',$3,$4,$5::jsonb,$6::jsonb,$7)",[
     reqRow.member_id,reqRow.security_id,reqRow.qty,reqRow.declared_unit_price,
