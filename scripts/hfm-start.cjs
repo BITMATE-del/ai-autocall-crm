@@ -13,7 +13,6 @@ const {Client}=require('pg'),{randomBytes,createHmac}=require('node:crypto');
  const derive=(purpose)=>createHmac('sha256',url).update('hfm02/'+purpose).digest('hex');
  process.env.SESSION_SECRET ||= derive('session');
  process.env.ACCOUNT_ENCRYPTION_KEY_V2 ||= derive('account');
- process.env.HFM_PREVIEW_PASSWORD=access.preview_password;
  if(process.env.KM_SERVICE_MODE==='admin')process.env.KM_ADMIN_INITIAL_PASSWORD ||= access.admin_initial_password;
  setTimeout(async()=>{
   const base='http://127.0.0.1:'+process.env.PORT;
@@ -21,7 +20,7 @@ const {Client}=require('pg'),{randomBytes,createHmac}=require('node:crypto');
   const paths=admin?['/admin','/partner/login']:['/','/auth','/assets/brand/hfm-korea-original-logo.png','/api/stocks/quote?symbol=005930','/api/crypto/markets','/api/commodities/health'];
   await Promise.all(paths.map(async path=>{
    try {
-    const r=await fetch(base+path,{redirect:'manual',headers:{Authorization:'Basic '+Buffer.from('preview:'+access.preview_password).toString('base64')},signal:AbortSignal.timeout(20000)});
+    const r=await fetch(base+path,{redirect:'manual',headers:{},signal:AbortSignal.timeout(20000)});
     let result=r.headers.get('content-type')?.split(';')[0];
     if(path.startsWith('/api/')){
      const j=await r.json();
