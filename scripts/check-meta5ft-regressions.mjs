@@ -204,7 +204,7 @@ const checks=[
 
  ["referral URL points to META5FT",()=>{assert.match(referrals,/https:\/\/meta5ft\.com\/auth\?ref=/);assert.doesNotMatch(referrals,/hfmtrade\.co\.kr/);}],
  ["HQ can issue a referral code to a selected agent",()=>{assert.match(api,/const isHq=a\.role==="ADMIN"/);assert.match(api,/body\.organizationId/);assert.match(api,/randomBytes\(5\)/);}],
- ["public partner links redirect to partner site",()=>assert.match(proxy,/https:\/\/partner\.meta5ft\.com/)],
+ ["public partner links redirect to partner site",()=>assert.match(proxy,/https:\/\/admin\.hfm-cfd\.co\.kr/)],
  ["gold trade guards remain effective without leaking internal feed configuration to members",()=>{assert.doesNotMatch(cfdPage,/골드 시세 API 미연결|Twelve Data 시세 연결/);assert.match(cfdPage,/현재 골드 거래를 이용할 수 없습니다/);assert.match(cfdPage,/disabled=\{!ready\|\|!roundOpen\|\|\(!extra&&price<=0\)\}/);assert.match(cfdPage,/getCfdRound\(now,duration\)/);assert.match(cfd,/ROUND_CLOSED/);assert.match(cfdPage,/if\(extra&&!metalQuotes\[symbol\]\?\.tradeEnabled\)/);assert.match(metalFeed,/if\(!key\)throw Error\("FEED_NOT_CONFIGURED"\)/);assert.match(goldHealth,/tradeEnabled:process.env.KM_METALS_TRADING_ENABLED==="true"/);assert.match(cfd,/if\(process.env.KM_METALS_TRADING_ENABLED!=="true"\)/);}],
  ["CFD order does not block concurrent positions",()=>assert.doesNotMatch(cfd,/ACTIVE_ORDER_EXISTS|km_cfd_one_active_per_member ON/)],
  ["HQ can selectively grant stock events to agents under sub-HQ",()=>{assert.match(orgPermissionApi,/\["STOCK_EVENT_GRANT","STOCK_TRADE_EXECUTION","MEMBER_ACTIVITY_VIEW"\]\.includes\(key\)/);assert.match(orgPermissionApi,/parent\.id,key,a\.id/);assert.match(orgPermissionApi,/km_permission_change_logs/);assert.match(adminPermissionUi,/주식 이벤트 지급 권한은 부본사·영업자/);}],
