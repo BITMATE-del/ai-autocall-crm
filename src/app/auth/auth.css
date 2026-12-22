@@ -20,3 +20,5 @@
  .consentLine{gap:9px}
  .ownerNotice{overflow-wrap:anywhere}
 }
+
+.authSuccess{padding:12px 14px;margin:12px 0;border:1px solid #b8d8bf;border-radius:9px;background:#f1fbf3;color:#20653a;font-size:13px;line-height:1.6}
