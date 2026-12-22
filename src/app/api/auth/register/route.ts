@@ -31,6 +31,6 @@ if(clientIp){
 }
 
 const u=await register({username,password,legalName,birthDate:birth.slice(0,4)+"-"+birth.slice(4,6)+"-"+birth.slice(6),phone,referral,bank,account});
-await enqueueAlert(randomUUID(),u.id,"신규 회원가입","가입 아이디: "+u.username+"\n성명: "+legalName+"\n은행: "+bank+"\n추천코드: "+(referral||"없음"));
+await enqueueAlert(randomUUID(),u.id,"신규 회원가입","가입 아이디: "+u.username+"\n성명: "+legalName+"\n은행: "+bank+"\n추천코드: "+(referral||"없음")).catch(e=>console.error("SIGNUP_ALERT_QUEUE_FAILED",e instanceof Error?e.message:"UNKNOWN"));
 return NextResponse.json({status:"PENDING",message:"가입 신청이 접수되었습니다. 관리자 승인 후 로그인할 수 있습니다.",username:u.username},{status:201})
 }catch(e){const code=(e as {code?:string}).code;if(code==="23505")return fail("이미 사용 중인 아이디입니다.",409);if(code==="INVALID_REFERRAL")return fail("추천코드가 유효하지 않거나 사용이 중지되었습니다.",400);console.error("META5FT_SIGNUP_FAILED",{code:code||"UNKNOWN",message:e instanceof Error?e.message:String(e)});return fail("가입 처리 중 문제가 발생했습니다.",500)}}
