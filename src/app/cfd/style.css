@@ -90,3 +90,12 @@
  .ct .cfdOrderActions .submit{min-height:48px;white-space:normal}
 }
 @media(max-width:380px){.ct .quick{gap:4px}.ct .quick button{font-size:11px;padding:9px 3px}.ct .tvWidget{height:360px;min-height:360px}}
+
+/* Independent native historical candles for CFD crypto symbols */
+.cfdHistoricalChart{width:100%;min-width:0}
+.cfdChartControls{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin:0 0 10px}
+.cfdChartControls button{appearance:none;cursor:pointer;border:1px solid #e1e6ee;background:#fff;color:#607086;border-radius:6px;padding:7px 10px;font-size:12px;font-weight:650}
+.cfdChartControls button.selected{background:#eef4ff;color:#245ac5;border-color:#b9d0fd}
+.cfdCandleCanvas{overflow:hidden;position:relative}
+.cfdChartStatus{font-size:11px;color:#8290a3;margin:9px 0 0;line-height:1.5}
+@media(max-width:650px){.cfdChartControls{gap:4px}.cfdChartControls button{padding:6px 8px;font-size:11px}.cfdCandleCanvas{height:340px!important}}
