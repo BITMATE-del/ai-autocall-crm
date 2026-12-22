@@ -4,14 +4,14 @@ import "./globals.css";
 const title="META5FT | 주식 · CFD 거래 서비스";
 const description="META5FT 공식 거래 서비스. 주식과 CFD 시장 정보 및 계정 서비스를 확인하세요.";
 export const metadata: Metadata = {
-  metadataBase: new URL("https://meta5ft.com"),
+  metadataBase: new URL("https://hfm-cfd.co.kr"),
   title,
   description,
   alternates: { canonical: "/" },
   openGraph: {
     type:"website",
     locale:"ko_KR",
-    url:"https://meta5ft.com",
+    url:"https://hfm-cfd.co.kr",
     title,
     description,
     siteName:"META5FT",
