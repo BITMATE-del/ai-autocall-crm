@@ -16,7 +16,7 @@ export default function CfdHistoryChart({symbol}:{symbol:string}){
   const load=async()=>{
    if(cancelled||busy||document.visibilityState==="hidden")return;busy=true;
    try{
-    const response=await fetch("/api/crypto/candles?symbol="+encodeURIComponent(symbol)+"&interval="+interval,{cache:"no-store",signal:AbortSignal.timeout(28000)});
+    const response=await fetch("/api/crypto/candles?symbol="+encodeURIComponent(symbol)+"&interval="+interval+(initialized?"&latest=1":""),{cache:"no-store",signal:AbortSignal.timeout(initialized?12000:28000)});
     if(!response.ok)throw Error("CANDLE_HTTP_"+response.status);
     const j=await response.json();const raw=(j.candles||[]) as Candle[];
     const values=raw.filter(b=>Number.isFinite(b.time)&&Number.isFinite(b.open)&&b.open>0&&b.high>=Math.max(b.open,b.close)&&b.low<=Math.min(b.open,b.close)).sort((a,b)=>a.time-b.time);
@@ -24,9 +24,11 @@ export default function CfdHistoryChart({symbol}:{symbol:string}){
     if(!initialized){
      candles.setData(values.map(b=>({time:b.time as UTCTimestamp,open:b.open,high:b.high,low:b.low,close:b.close})));
      hist.setData(values.map(b=>({time:b.time as UTCTimestamp,value:b.volume,color:b.close>=b.open?"#efb4be":"#b5c8ee"})));
-     ch.timeScale().fitContent();initialized=true;
+     ch.timeScale().setVisibleLogicalRange({from:Math.max(0,values.length-110),to:values.length+4});initialized=true;
     }else{
      const previous=last.current;const newest=values[values.length-1];
+     const periodSeconds=interval==="1m"?60:interval==="3m"?180:interval==="5m"?300:interval==="15m"?900:interval==="1h"?3600:interval==="4h"?14400:86400;
+     if(previous&&newest.time-previous.time>periodSeconds*3){initialized=false;return}
      if(!previous||newest.time>=previous.time){
       candles.update({time:newest.time as UTCTimestamp,open:newest.open,high:newest.high,low:newest.low,close:newest.close});
       hist.update({time:newest.time as UTCTimestamp,value:newest.volume,color:newest.close>=newest.open?"#efb4be":"#b5c8ee"});
