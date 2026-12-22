@@ -47,3 +47,7 @@
  .kmMemberHeader .kmMemberNav{gap:16px!important}
  .kmMemberHeader .kmMemberActions{gap:5px!important}
 }
+
+/* Visible login action, balanced with the MY profile shortcut on all sizes. */
+.kmMemberHeader .kmHeaderLogin{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-height:33px;padding:7px 12px!important;border:1px solid #cfd8e8!important;border-radius:8px!important;background:#fff!important;color:#284977!important;font-size:12px!important;font-weight:800!important;text-decoration:none!important;white-space:nowrap}
+@media(max-width:600px){.kmMemberHeader .kmHeaderLogin{padding:6px 9px!important;font-size:11px!important;min-height:32px}.kmMemberHeader .kmMemberActions{gap:4px!important}}
