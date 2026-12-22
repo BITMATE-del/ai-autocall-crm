@@ -99,3 +99,10 @@
 .cfdCandleCanvas{overflow:hidden;position:relative}
 .cfdChartStatus{font-size:11px;color:#8290a3;margin:9px 0 0;line-height:1.5}
 @media(max-width:650px){.cfdChartControls{gap:4px}.cfdChartControls button{padding:6px 8px;font-size:11px}.cfdCandleCanvas{height:340px!important}}
+
+/* Fixed KST CFD round schedule */
+.cfdRoundInfo{margin:12px 0 16px;border:1px solid #dce5f1;border-radius:10px;background:#f7faff;padding:12px 14px;color:#435873;font-size:12px;line-height:1.85}
+.cfdRoundInfo strong{display:block;color:#1b335a;font-size:15px}
+.cfdRoundInfo strong span{font-size:11px;font-weight:500;color:#8190a4}
+.cfdRoundInfo b{color:#2355b4;font-size:15px;font-variant-numeric:tabular-nums}
+@media(max-width:600px){.cfdRoundInfo{padding:10px 12px;font-size:11px}.cfdRoundInfo strong{font-size:13px}}
