@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useState} from "react";
 type Code={id:string;code:string;status:string;username:string};
-const signup=(code:string)=>"https://meta5ft.com/auth?ref="+encodeURIComponent(code);
+const signup=(code:string)=>"https://hfm-cfd.co.kr/auth?ref="+encodeURIComponent(code);
 export default function Referrals(){
  const [codes,setCodes]=useState<Code[]>([]),[customCode,setCustomCode]=useState(""),[error,setError]=useState(""),[message,setMessage]=useState(""),[busy,setBusy]=useState(false);
  async function load(){try{
