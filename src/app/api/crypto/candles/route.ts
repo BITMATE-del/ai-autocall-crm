@@ -7,14 +7,15 @@ const cache=new Map<string,{expires:number;data:Candle[]}>();
 export async function GET(req:Request){
  const u=new URL(req.url),symbol=(u.searchParams.get("symbol")||"").toUpperCase(),interval=u.searchParams.get("interval")||"1m";
  if(!allowed.has(symbol)||!intervals.has(interval))return NextResponse.json({error:"INVALID_SYMBOL_OR_INTERVAL"},{status:400});
- const key=symbol+":"+interval,saved=cache.get(key);
+ const latest=u.searchParams.get("latest")==="1";
+ const key=symbol+":"+interval+(latest?":latest":":history"),saved=cache.get(key);
  if(saved&&saved.expires>Date.now())return NextResponse.json({symbol,interval,source:"BINANCE_SPOT_KLINES",candles:saved.data},{headers:{"Cache-Control":"no-store"}});
  try{
   const bars:Candle[]=[];let endTime:number|undefined=undefined;
   // Binance spot archive; three sequential windows supply up to 3000 real historical bars.
-  for(let page=0;page<3;page++){
+  for(let page=0;page<(latest?1:3);page++){
    const url=new URL("https://data-api.binance.vision/api/v3/klines");
-   url.searchParams.set("symbol",symbol);url.searchParams.set("interval",interval);url.searchParams.set("limit","1000");
+   url.searchParams.set("symbol",symbol);url.searchParams.set("interval",interval);url.searchParams.set("limit",latest?"3":"1000");
    if(endTime!==undefined)url.searchParams.set("endTime",String(endTime));
    const response=await fetch(url,{cache:"no-store",signal:AbortSignal.timeout(8500)});
    if(!response.ok)throw Error("BINANCE_HTTP_"+response.status);
@@ -28,7 +29,7 @@ export async function GET(req:Request){
   }
   const sorted=[...new Map(bars.map(b=>[b.time,b])).values()].sort((a,b)=>a.time-b.time);
   if(!sorted.length)throw Error("EMPTY_CANDLES");
-  cache.set(key,{data:sorted,expires:Date.now()+9000});
+  cache.set(key,{data:sorted,expires:Date.now()+(latest?7500:60000)});
   if(cache.size>30){for(const [k,v] of cache)if(v.expires<Date.now())cache.delete(k)}
   return NextResponse.json({symbol,interval,source:"BINANCE_SPOT_KLINES",candles:sorted},{headers:{"Cache-Control":"no-store"}});
  }catch(e){
