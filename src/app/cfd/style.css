@@ -136,3 +136,20 @@
 .ct .cfdRecordJump{border:0;background:transparent;color:#3468ba;font-size:12px;font-weight:750;cursor:pointer;padding:6px 4px;border-radius:5px;text-decoration:underline;text-underline-offset:3px}
 .ct .cfdRecordJump:hover{color:#244f99;background:#eef4ff}
 .ct .cfdRecordJump:focus-visible{outline:2px solid #3468ba;outline-offset:2px}
+
+/* CFD result card: same information hierarchy for profit and loss, driven by settled order data. */
+.cfdOutcomeCard{width:min(100%,440px);padding:34px 32px 30px;border:2px solid #3d8cf0;border-radius:22px}
+.cfdOutcomeIcon{width:100px;height:100px;margin:4px auto 22px;border-radius:50%;background:#e5f1ff;display:flex;align-items:center;justify-content:center;color:#1671d5}
+.cfdOutcomeIconSuccess,.cfdOutcomeIconFailure{height:58px;width:58px;border:5px solid currentColor;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:37px;font-weight:800;line-height:1}
+.cfdOutcomeCard .cfdOutcomeIconSuccess{font-size:33px}
+.cfdOutcomeCard h2,.cfdOutcomeCard.loss h2,.cfdOutcomeCard.neutral h2{font-size:29px;font-weight:850;letter-spacing:-.75px;color:#1769be;margin:0 0 8px}
+.cfdOutcomeExplanation{font-size:14px;color:#586477;margin:0 0 26px;line-height:1.5}
+.cfdOutcomeAmount,.cfdOutcomeCard.loss .cfdOutcomeAmount{display:block;font-size:clamp(29px,6vw,43px);font-weight:900;color:#126ac9;margin:0 0 27px;letter-spacing:-.8px;line-height:1.2;white-space:normal}
+.cfdOutcomeDetails{display:grid;gap:13px;background:#fafbfc;border-radius:10px;padding:18px 20px;margin:0 0 27px;text-align:left}
+.cfdOutcomeDetails>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;min-width:0}
+.cfdOutcomeDetails>div>span{font-size:14px;color:#637086;white-space:nowrap}
+.cfdOutcomeDetails>div>strong{font-size:15px;color:#19283d;font-weight:800;text-align:right;overflow-wrap:anywhere}
+.cfdOutcomeDetails>div>.cfdOutcomeDirectionUp{color:#c94c63}
+.cfdOutcomeDetails>div>.cfdOutcomeDirectionDown{color:#216dca}
+.cfdOutcomeCard .cfdOutcomeOk{background:#176ed4;border-radius:12px;padding:17px 18px;font-size:16px;box-shadow:none}
+@media(max-width:480px){.cfdOutcomeCard{width:min(100%,390px);padding:32px 24px 25px}.cfdOutcomeIcon{width:88px;height:88px;margin-bottom:21px}.cfdOutcomeIconSuccess,.cfdOutcomeIconFailure{width:53px;height:53px;font-size:34px}.cfdOutcomeCard h2{font-size:27px}.cfdOutcomeDetails{padding:17px 16px}.cfdOutcomeDetails>div>span{font-size:13px}.cfdOutcomeDetails>div>strong{font-size:14px}}
