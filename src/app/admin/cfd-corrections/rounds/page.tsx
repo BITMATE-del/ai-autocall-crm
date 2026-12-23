@@ -1,0 +1,101 @@
+"use client";
+import Link from "next/link";
+import {useEffect,useMemo,useState} from "react";
+type Round={symbol:string;round:number;roundId:string;startsAt:number;endsAt:number;orders:number;active:number;settled:number;amountKrw:string};
+type Order={id:string;user_id:string;username:string;symbol:string;direction:string;status:string;result:string|null;active_override:string|null;amount_krw:string;payout_krw:string|null;entry_price:string;exit_price:string|null;created_at:string;expires_at:string;correction:{status:string}|null};
+type Preview={newResult:string;oldPayoutKrw:number;newPayoutKrw:number;deltaKrw:number;source:string};
+const currentDate=()=>new Date(Date.now()+9*3600000).toISOString().slice(0,10);
+const currency=(value:string|number|null)=>Number(value||0).toLocaleString("ko-KR")+"원";
+const time=(value:number)=>new Date(value+9*3600000).toISOString().slice(11,16);
+const label=(s:string)=>/^NQ[FGHJKMNQUVXZ][0-9]{1,2}$/.test(s)?"NASDAQ ("+s+")":s;
+const inputStyle:React.CSSProperties={padding:"10px 12px",border:"1px solid #dbe3ed",borderRadius:9,background:"#fff",color:"#203552",width:"100%",minWidth:0};
+export default function CfdRoundCorrections(){
+ const [date,setDate]=useState(currentDate),[duration,setDuration]=useState<3|5>(3),[symbol,setSymbol]=useState("ALL");
+ const [rounds,setRounds]=useState<Round[]>([]),[chosen,setChosen]=useState<Round|null>(null),[orders,setOrders]=useState<Order[]>([]);
+ const [selected,setSelected]=useState<Order|null>(null),[result,setResult]=useState("AUTO"),[reason,setReason]=useState(""),[preview,setPreview]=useState<Preview|null>(null);
+ const [loading,setLoading]=useState(false),[orderLoading,setOrderLoading]=useState(false),[saving,setSaving]=useState(false);
+ const [error,setError]=useState(""),[notice,setNotice]=useState("");
+ const symbols=useMemo(()=>[...new Set(rounds.map(x=>x.symbol))].sort(),[rounds]);
+ const filtered=useMemo(()=>rounds.filter(x=>symbol==="ALL"||x.symbol===symbol),[rounds,symbol]);
+ async function refreshRounds(signal?:AbortSignal){
+  setLoading(true);setError("");
+  try{
+   const p=new URLSearchParams({date,duration:String(duration),symbol:"ALL"});
+   const r=await fetch("/api/admin/cfd-corrections/rounds?"+p,{cache:"no-store",signal});
+   const j=await r.json();if(!r.ok)throw Error(j.error||"회차 조회 실패");
+   if(!signal?.aborted)setRounds(j.rounds||[]);
+  }catch(e){if(!signal?.aborted)setError(e instanceof Error?e.message:"회차 조회에 실패했습니다.")}
+  finally{if(!signal?.aborted)setLoading(false)}
+ }
+ useEffect(()=>{const controller=new AbortController();setChosen(null);setOrders([]);setSymbol("ALL");void refreshRounds(controller.signal);return()=>controller.abort()},[date,duration]);
+ async function showRound(round:Round){
+  setChosen(round);setSelected(null);setOrders([]);setOrderLoading(true);setError("");setNotice("");
+  try{
+   const p=new URLSearchParams({date,duration:String(duration),symbol:round.symbol,round:String(round.round)});
+   const r=await fetch("/api/admin/cfd-corrections/rounds?"+p,{cache:"no-store"});
+   const j=await r.json();if(!r.ok)throw Error(j.error||"주문 조회 실패");
+   setOrders(j.orders||[]);
+  }catch(e){setError(e instanceof Error?e.message:"주문 목록을 불러오지 못했습니다.")}
+  finally{setOrderLoading(false)}
+ }
+ function choose(o:Order){setSelected(o);setResult(o.status==="ACTIVE"?(o.active_override||"AUTO"):"AUTO");setReason("");setPreview(null);setError("");setNotice("")}
+ async function submit(dryRun:boolean){
+  if(!selected||saving)return;
+  const minimum=selected.status==="ACTIVE"?5:10;
+  if(reason.trim().length<minimum){setError("보정 사유를 "+minimum+"자 이상 입력해 주세요.");return}
+  if(selected.status==="SETTLED"&&!dryRun&&!preview){setError("정산 완료 건은 먼저 지급 차액을 확인해 주세요.");return}
+  if(!dryRun&&!confirm(selected.username+" 회원의 "+label(selected.symbol)+" 거래를 "+result+" 판정으로 "+(selected.status==="ACTIVE"?"예약":"정정")+"하시겠습니까?"))return;
+  setSaving(true);setError("");setNotice("");
+  try{
+   const endpoint=selected.status==="ACTIVE"?"/api/admin/cfd-corrections/active":"/api/admin/cfd-corrections/save";
+   const body=selected.status==="ACTIVE"?{orderId:selected.id,result,reason:reason.trim()}:{orderId:selected.id,result,reason:reason.trim(),dryRun};
+   const resp=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+   const data=await resp.json();if(!resp.ok)throw Error(data.error||"보정 실패");
+   if(dryRun){setPreview(data);setNotice("검증 결과와 지급 차액을 확인한 후 저장하세요.")}
+   else{const round=chosen;setSelected(null);setPreview(null);setNotice(selected.status==="ACTIVE"?"회차 내 거래의 판정보정 예약 완료":"정산 차액 "+Number(data.deltaKrw||0).toLocaleString("ko-KR")+"원 반영 완료");if(round)await showRound(round);void refreshRounds()}
+  }catch(e){setError(e instanceof Error?e.message:"보정 처리에 실패했습니다.")}
+  finally{setSaving(false)}
+ }
+ const button:React.CSSProperties={padding:"11px 16px",border:"1px solid #cbd6e5",borderRadius:9,background:"#fff",color:"#244063",fontWeight:750,cursor:"pointer"};
+ return <main style={{maxWidth:1200,margin:"0 auto",padding:"clamp(12px,2vw,25px)",color:"#203552",background:"#f6f8fb",minHeight:"75vh",borderRadius:14}}>
+  <header style={{display:"flex",gap:12,justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",marginBottom:20}}>
+   <div><h1 style={{fontSize:24,fontWeight:850}}>CFD 회차별 판정보정</h1><p style={{fontSize:13,color:"#63758f",marginTop:6}}>회차를 선택하면 해당 회차의 거래만 표시됩니다. 거래별 정정 내역과 지급 차액은 기존 감사 기록에 남습니다.</p></div>
+   <Link href="/admin/cfd-corrections" style={{...button,textDecoration:"none"}}>기존 상세 관리</Link>
+  </header>
+  <section style={{background:"#fff",padding:17,borderRadius:13,border:"1px solid #e1e7f0",marginBottom:17}}>
+   <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:10}}>
+    <label style={{fontSize:12,fontWeight:700}}>거래 날짜 (한국시간)<input type="date" value={date} onChange={e=>setDate(e.target.value)} style={{...inputStyle,marginTop:7}}/></label>
+    <label style={{fontSize:12,fontWeight:700}}>거래 시간<select value={duration} onChange={e=>setDuration(Number(e.target.value) as 3|5)} style={{...inputStyle,marginTop:7}}><option value={3}>3분 회차 (480회)</option><option value={5}>5분 회차 (288회)</option></select></label>
+    <label style={{fontSize:12,fontWeight:700}}>종목<select value={symbol} onChange={e=>{setSymbol(e.target.value);setChosen(null);setOrders([])}} style={{...inputStyle,marginTop:7}}><option value="ALL">전체 종목</option>{symbols.map(x=><option key={x} value={x}>{label(x)}</option>)}</select></label>
+   </div>
+  </section>
+  {error&&<p role="alert" style={{background:"#fff0f1",color:"#a9283e",padding:12,borderRadius:9,marginBottom:13,overflowWrap:"anywhere"}}>{error}</p>}
+  {notice&&<p role="status" style={{background:"#edf7ff",color:"#225288",padding:12,borderRadius:9,marginBottom:13}}>{notice}</p>}
+  <section style={{background:"#fff",border:"1px solid #e1e7f0",borderRadius:13,padding:17,marginBottom:16}}>
+   <div style={{display:"flex",justifyContent:"space-between",gap:10,alignItems:"center",marginBottom:13}}><h2 style={{fontSize:17,fontWeight:800}}>회차 선택 <small style={{fontSize:12,color:"#8490a2"}}>{loading?"조회 중":filtered.length+"개 회차"}</small></h2><button type="button" onClick={()=>void refreshRounds()} disabled={loading} style={button}>새로고침</button></div>
+   {filtered.length===0&&!loading?<p style={{fontSize:13,color:"#76869c",padding:"18px 0"}}>선택한 날짜·종목의 거래 회차가 없습니다.</p>:<div style={{maxHeight:380,overflowY:"auto",display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(240px,1fr))",gap:9}}>
+    {filtered.map(x=><button key={x.roundId+":"+x.symbol} type="button" onClick={()=>void showRound(x)} style={{textAlign:"left",padding:13,borderRadius:9,border:"1px solid "+(chosen?.roundId===x.roundId&&chosen?.symbol===x.symbol?"#315dbc":"#e1e7f0"),background:chosen?.roundId===x.roundId&&chosen?.symbol===x.symbol?"#eef4ff":"#fff",cursor:"pointer",color:"#203552"}}>
+     <strong style={{fontSize:15}}>{x.round}회차 · {label(x.symbol)}</strong><div style={{color:"#7888a0",fontSize:12,marginTop:5}}>{time(x.startsAt)} ~ {time(x.endsAt)} (KST)</div>
+     <div style={{fontSize:12,marginTop:6}}>거래 {x.orders}건 · 진행 {x.active}건 · 완료 {x.settled}건</div>
+    </button>)}
+   </div>}
+  </section>
+  {chosen&&<section style={{background:"#fff",border:"1px solid #e1e7f0",borderRadius:13,padding:17}}>
+   <h2 style={{fontSize:17,fontWeight:800,marginBottom:12}}>{chosen.round}회차 · {label(chosen.symbol)} <span style={{fontSize:12,color:"#74869d",fontWeight:500}}>{time(chosen.startsAt)} ~ {time(chosen.endsAt)}</span></h2>
+   {orderLoading?<p>거래를 불러오는 중입니다.</p>:!orders.length?<p>해당 회차의 거래가 없습니다.</p>:<div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",fontSize:13,minWidth:600}}>
+    <thead><tr>{["회원","방향","거래금액","현재 판정","예약 보정","관리"].map(h=><th key={h} style={{textAlign:"left",color:"#61748d",padding:"10px 8px",borderBottom:"1px solid #e1e7f0"}}>{h}</th>)}</tr></thead>
+    <tbody>{orders.map(o=><tr key={o.id} style={{borderBottom:"1px solid #edf1f6"}}><td style={{padding:"12px 8px"}}>{o.username}</td><td>{o.direction==="UP"?"상승":"하락"}</td><td>{currency(o.amount_krw)}</td><td>{o.result==="WIN"?"수익":o.result==="LOSS"?"손실":o.result||"진행 중"}</td><td>{o.active_override||"—"}</td><td><button type="button" onClick={()=>choose(o)} style={{...button,padding:"8px 12px",whiteSpace:"nowrap"}}>보정</button></td></tr>)}</tbody>
+   </table></div>}
+   {selected&&<div style={{marginTop:18,border:"1px solid #cad7e9",background:"#f8fbff",borderRadius:12,padding:17}}>
+    <div style={{display:"flex",justifyContent:"space-between",gap:10,alignItems:"center"}}><h3 style={{fontWeight:800,fontSize:16}}>{selected.username} · {label(selected.symbol)} 판정보정</h3><button type="button" onClick={()=>setSelected(null)} style={button}>닫기</button></div>
+    <p style={{fontSize:12,color:"#63758f",margin:"9px 0 15px"}}>{selected.status==="ACTIVE"?"진행 중: 만기 정산 시 반영되는 예약값":"정산 완료: 검증 후 실제 지급 차액이 지갑에 반영됨"}</p>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:11}}>
+     <label style={{fontSize:13,fontWeight:750}}>정정 판정<select style={{...inputStyle,marginTop:6}} value={result} onChange={e=>{setResult(e.target.value);setPreview(null)}}><option value="AUTO">시장 기준 자동 판정</option><option value="WIN">WIN · 수익</option><option value="LOSS">LOSS · 손실</option><option value="VOID">VOID · 검증된 장애만</option></select></label>
+     <label style={{fontSize:13,fontWeight:750}}>정정 사유<textarea style={{...inputStyle,marginTop:6}} rows={2} maxLength={2000} value={reason} onChange={e=>{setReason(e.target.value);setPreview(null)}} placeholder={selected.status==="ACTIVE"?"사유 5자 이상":"사유 10자 이상"}/></label>
+    </div>
+    {preview&&<div style={{padding:12,marginTop:10,background:"#fff",border:"1px solid #dbe3ed",borderRadius:9,fontSize:13}}>정정 전: {currency(preview.oldPayoutKrw)} / 정정 후: {currency(preview.newPayoutKrw)} / 차액: {currency(preview.deltaKrw)}</div>}
+    <div style={{display:"flex",flexWrap:"wrap",gap:9,marginTop:13}}>{selected.status==="SETTLED"&&<button type="button" disabled={saving} onClick={()=>void submit(true)} style={button}>지급 차액 확인</button>}<button type="button" disabled={saving} onClick={()=>void submit(false)} style={{...button,background:"#b5233a",borderColor:"#b5233a",color:"#fff"}}>{saving?"처리 중":selected.status==="ACTIVE"?"예약 저장":"정정 저장"}</button></div>
+   </div>}
+  </section>}
+ </main>;
+}
