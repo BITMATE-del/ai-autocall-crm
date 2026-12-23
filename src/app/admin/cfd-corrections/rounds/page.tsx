@@ -4,13 +4,15 @@ import {useEffect,useMemo,useState} from "react";
 type Round={symbol:string;round:number;roundId:string;startsAt:number;endsAt:number;orders:number;active:number;settled:number;amountKrw:string;incidentReason?:string|null};
 type Order={id:string;user_id:string;username:string;symbol:string;direction:string;status:string;result:string|null;active_override:string|null;amount_krw:string;payout_krw:string|null;entry_price:string;exit_price:string|null;created_at:string;expires_at:string;correction:{status:string}|null};
 type Preview={newResult:string;oldPayoutKrw:number;newPayoutKrw:number;deltaKrw:number;source:string};
-const currentDate=()=>new Date(Date.now()+9*3600000).toISOString().slice(0,10);
+const currentDate=(now=Date.now())=>new Date(now+9*3600000).toISOString().slice(0,10);
+const currentRoundNumber=(duration:3|5,now=Date.now())=>Math.floor(((now+9*3600000)%86400000)/(duration*60000))+1;
 const currency=(value:string|number|null)=>Number(value||0).toLocaleString("ko-KR")+"원";
 const time=(value:number)=>new Date(value+9*3600000).toISOString().slice(11,16);
 const label=(s:string)=>s==="NQ"?"NASDAQ":/^NQ[FGHJKMNQUVXZ][0-9]{1,2}$/.test(s)?"NASDAQ ("+s+")":s;
 const inputStyle:React.CSSProperties={padding:"10px 12px",border:"1px solid #dbe3ed",borderRadius:9,background:"#fff",color:"#203552",width:"100%",minWidth:0};
 export default function CfdRoundCorrections(){
- const [date,setDate]=useState(currentDate),[duration,setDuration]=useState<3|5>(3),[symbol,setSymbol]=useState("BTCUSDT"),[roundNumber,setRoundNumber]=useState("1");
+ const [date,setDate]=useState(currentDate),[duration,setDuration]=useState<3|5>(3),[symbol,setSymbol]=useState("BTCUSDT"),[roundNumber,setRoundNumber]=useState(()=>String(currentRoundNumber(3)));
+ const [clock,setClock]=useState(Date.now),[showPast,setShowPast]=useState(false);
  const [rounds,setRounds]=useState<Round[]>([]),[chosen,setChosen]=useState<Round|null>(null),[orders,setOrders]=useState<Order[]>([]);
  const [selected,setSelected]=useState<Order|null>(null),[result,setResult]=useState("AUTO"),[reason,setReason]=useState(""),[preview,setPreview]=useState<Preview|null>(null);
  const [roundDirection,setRoundDirection]=useState("AUTO"),[roundReason,setRoundReason]=useState(""),[roundPreview,setRoundPreview]=useState<{count:number;up:number;down:number}|null>(null);
@@ -18,7 +20,13 @@ export default function CfdRoundCorrections(){
  const [loading,setLoading]=useState(false),[orderLoading,setOrderLoading]=useState(false),[saving,setSaving]=useState(false);
  const [error,setError]=useState(""),[notice,setNotice]=useState("");
  const symbols=useMemo(()=>[...new Set(["BTCUSDT","ETHUSDT","SOLUSDT","XRPUSDT","BNBUSDT","DOGEUSDT","XAUUSD","NQ",...rounds.map(x=>x.symbol)])].sort(),[rounds]);
- const filtered=useMemo(()=>rounds.filter(x=>x.symbol===symbol),[rounds,symbol]);
+ const today=currentDate(clock),isToday=date===today,currentRound=currentRoundNumber(duration,clock);
+ const allForSymbol=useMemo(()=>rounds.filter(x=>x.symbol===symbol).sort((a,b)=>a.round-b.round),[rounds,symbol]);
+ const pastCount=isToday?allForSymbol.filter(x=>x.round<currentRound).length:0;
+ const filtered=useMemo(()=>allForSymbol.filter(x=>!isToday||showPast||x.round>=currentRound),[allForSymbol,isToday,showPast,currentRound]);
+ useEffect(()=>{const id=setInterval(()=>setClock(Date.now()),15000);return()=>clearInterval(id)},[]);
+ useEffect(()=>{setRoundNumber(String(date===currentDate(clock)?currentRoundNumber(duration,clock):1));setShowPast(false)},[date,duration]);
+ function goToCurrent(){const now=Date.now();const kstDate=currentDate(now),current=currentRoundNumber(duration,now);setClock(now);setRoundNumber(String(current));setShowPast(false);if(date!==kstDate){setDate(kstDate);return}const row=rounds.find(x=>x.round===current&&x.symbol===symbol);if(row)void showRound(row);else setError("현재 회차 목록을 불러오는 중입니다. 새로고침을 눌러주세요.")}
  async function refreshRounds(signal?:AbortSignal){
   setLoading(true);setError("");
   try{
@@ -99,7 +107,8 @@ export default function CfdRoundCorrections(){
   {error&&<p role="alert" style={{background:"#fff0f1",color:"#a9283e",padding:12,borderRadius:9,marginBottom:13,overflowWrap:"anywhere"}}>{error}</p>}
   {notice&&<p role="status" style={{background:"#edf7ff",color:"#225288",padding:12,borderRadius:9,marginBottom:13}}>{notice}</p>}
   <section style={{background:"#fff",border:"1px solid #e1e7f0",borderRadius:13,padding:17,marginBottom:16}}>
-   <div style={{display:"flex",justifyContent:"space-between",gap:10,alignItems:"center",marginBottom:13}}><h2 style={{fontSize:17,fontWeight:800}}>회차 선택 <small style={{fontSize:12,color:"#8490a2"}}>{loading?"조회 중":filtered.length+"개 회차"}</small></h2><button type="button" onClick={()=>void refreshRounds()} disabled={loading} style={button}>새로고침</button></div>
+   <div style={{display:"flex",justifyContent:"space-between",gap:10,alignItems:"center",flexWrap:"wrap",marginBottom:13}}><h2 style={{fontSize:17,fontWeight:800}}>회차 선택 <small style={{fontSize:12,color:"#8490a2"}}>{loading?"조회 중":filtered.length+"개 회차"}</small></h2><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button type="button" onClick={goToCurrent} style={{...button,background:"#315dbc",borderColor:"#315dbc",color:"#fff"}}>현재 회차 바로가기 ({currentRound}회차)</button><button type="button" onClick={()=>void refreshRounds()} disabled={loading} style={button}>새로고침</button></div></div>
+   {isToday&&<div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap",marginBottom:14,fontSize:12,color:"#63758f"}}><span>현재 {currentRound}회차 · 오늘의 남은 회차부터 표시</span>{pastCount>0&&<button type="button" onClick={()=>setShowPast(x=>!x)} style={{...button,padding:"7px 10px",fontSize:12}}>{showPast?"지난 회차 접기":`지난 회차 ${pastCount}개 보기`}</button>}</div>}
    {filtered.length===0&&!loading?<p style={{fontSize:13,color:"#76869c",padding:"18px 0"}}>회차 목록을 불러오지 못했습니다. 새로고침을 눌러주세요.</p>:<div style={{maxHeight:380,overflowY:"auto",display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(240px,1fr))",gap:9}}>
     {filtered.map(x=><button key={x.roundId+":"+x.symbol} type="button" onClick={()=>void showRound(x)} style={{textAlign:"left",padding:13,borderRadius:9,border:"1px solid "+(chosen?.roundId===x.roundId&&chosen?.symbol===x.symbol?"#315dbc":"#e1e7f0"),background:chosen?.roundId===x.roundId&&chosen?.symbol===x.symbol?"#eef4ff":"#fff",cursor:"pointer",color:"#203552"}}>
      <strong style={{fontSize:15}}>{x.round}회차 · {label(x.symbol)}</strong><div style={{color:"#7888a0",fontSize:12,marginTop:5}}>{time(x.startsAt)} ~ {time(x.endsAt)} (KST)</div>
