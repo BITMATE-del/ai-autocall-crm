@@ -67,3 +67,7 @@
  .kmMemberHeader .kmMobileAuthAction>.kmHeaderLogin,.kmMemberHeader .kmMobileAuthAction>.kmHeaderLogout{display:inline-flex!important;align-items:center!important;justify-content:center!important;height:32px!important;min-height:32px!important;min-width:62px!important;margin:0!important;padding:0 10px!important;border:1px solid #cfd8e8!important;border-radius:8px!important;background:#f7faff!important;color:#284977!important;font-size:12px!important;font-weight:800!important;line-height:1!important;text-decoration:none!important;white-space:nowrap!important;cursor:pointer!important}
  .kmMemberHeader .kmMemberNav{overflow-x:auto!important}
 }
+
+/* Reserve login/logout slot while checking the session; never flash Login for signed-in members. */
+.kmMemberHeader .kmAuthPending{display:inline-block!important;flex:0 0 68px!important;width:68px!important;min-width:68px!important;height:33px!important;visibility:hidden!important}
+@media(max-width:870px){.kmMemberHeader .kmMobileAuthAction>.kmAuthPending{display:inline-block!important;width:68px!important;min-width:68px!important;height:32px!important}}
