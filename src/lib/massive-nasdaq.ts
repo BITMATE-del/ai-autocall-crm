@@ -75,16 +75,26 @@ export async function nasdaqSettlement(symbol:string,expiry:number){
  const trade=await nasdaqLatestTrade(symbol,expiry);
  return trade.price;
 }
-const intervals:Record<string,string>={"1m":"1min","3m":"3min","5m":"5min","15m":"15min","1h":"1hour","4h":"4hour","1d":"1session"};
+const intervals:Record<string,string>={"1m":"1min","3m":"1min","5m":"5min","15m":"15min","1h":"1hour","4h":"1hour","1d":"1session"};
 export async function nasdaqCandles(interval:string,latest=false){
  const resolution=intervals[interval];if(!resolution)throw Error("INVALID_NASDAQ_INTERVAL");
  const contract=await activeNasdaqContract();
  const rows=await massive("/futures/v1/aggs/"+contract,{resolution,sort:"window_start.desc",limit:latest?"3":"1000"});
  const size=interval==="1m"?60:interval==="3m"?180:interval==="5m"?300:interval==="15m"?900:interval==="1h"?3600:interval==="4h"?14400:86400;
- const candles=rows.map(row=>({time:Math.floor(nanosecondsToMs(row.window_start)/1000),open:Number(row.open),high:Number(row.high),low:Number(row.low),close:Number(row.close),volume:Number(row.volume||0)}))
+ const source=rows.map(row=>({time:Math.floor(nanosecondsToMs(row.window_start)/1000),open:Number(row.open),high:Number(row.high),low:Number(row.low),close:Number(row.close),volume:Number(row.volume||0)}))
  .filter(c=>Number.isSafeInteger(c.time)&&c.time>1000000000&&[c.open,c.high,c.low,c.close,c.volume].every(Number.isFinite)&&c.open>0&&c.close>0&&c.high>=Math.max(c.open,c.close)&&c.low<=Math.min(c.open,c.close)&&c.volume>=0)
  .sort((a,b)=>a.time-b.time)
  .filter((c,i,arr)=>i===0||c.time!==arr[i-1].time);
+ // Massive's standard NQ resolutions include 1m and 1h, not 3m/4h.
+ // Assemble those bars directly from authentic finer-grained OHLCV data.
+ const bucketed=new Map<number,NasdaqCandle>();
+ for(const bar of source){
+  const time=interval==="3m"||interval==="4h"?Math.floor(bar.time/size)*size:bar.time;
+  const prior=bucketed.get(time);
+  if(prior){prior.high=Math.max(prior.high,bar.high);prior.low=Math.min(prior.low,bar.low);prior.close=bar.close;prior.volume+=bar.volume}
+  else bucketed.set(time,{...bar,time});
+ }
+ const candles=[...bucketed.values()];
  if(!candles.length)throw Error("NASDAQ_NO_CANDLES");
  return {contract,candles,interval,size};
 }
