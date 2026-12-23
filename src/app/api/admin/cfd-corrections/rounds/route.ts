@@ -24,18 +24,33 @@ export async function GET(req:NextRequest){
  try{
   await ensureCFDActiveOverrides();await ensureCFDCorrectionSchema();
   if(round===null){
-   const q=await database().query(`SELECT symbol,expires_at,COUNT(*)::integer AS orders,COUNT(*) FILTER(WHERE status='ACTIVE')::integer AS active,
+   const q=await database().query(`SELECT CASE WHEN symbol ~ '^NQ[FGHJKMNQUVXZ][0-9]{1,2}$' THEN 'NQ' ELSE symbol END AS product, expires_at,
+       COUNT(*)::integer AS orders,COUNT(*) FILTER(WHERE status='ACTIVE')::integer AS active,
        COUNT(*) FILTER(WHERE status='SETTLED')::integer AS settled,
        SUM(amount_krw)::text AS amount_krw
        FROM km_cfd_orders WHERE duration_minutes=$1 AND expires_at>$2 AND expires_at<=$3
-        AND ($4='ALL' OR symbol=$4) GROUP BY symbol,expires_at ORDER BY expires_at DESC,symbol LIMIT 2000`,
-     [duration,new Date(start),new Date(end),symbol]);
-   const rounds=q.rows.map(o=>{
-    const when=new Date(o.expires_at).getTime();
-    const current=getCfdRound(when-1,duration as RoundDuration);
-    if(current.day!==date||current.endsAt!==when)return null;
-    return {symbol:o.symbol,round:current.round,roundId:current.roundId,startsAt:current.startsAt,endsAt:current.endsAt,orders:o.orders,active:o.active,settled:o.settled,amountKrw:o.amount_krw};
-   }).filter(Boolean);
+       GROUP BY product,expires_at ORDER BY expires_at DESC,product LIMIT 2500`,
+     [duration,new Date(start),new Date(start+86400000+period)]);
+   const counts=new Map<string,{orders:number;active:number;settled:number;amountKrw:string}>();
+   for(const o of q.rows){const when=new Date(o.expires_at).getTime(),r=getCfdRound(when-1,duration as RoundDuration);
+    if(r.day===date&&r.endsAt===when)counts.set(o.product+":"+r.round,{orders:o.orders,active:o.active,settled:o.settled,amountKrw:o.amount_krw});
+   }
+   await database().query(`CREATE TABLE IF NOT EXISTS km_cfd_round_incident_reviews(
+    symbol TEXT NOT NULL, expires_at TIMESTAMPTZ NOT NULL,duration_minutes INTEGER NOT NULL,
+    reason TEXT NOT NULL, created_by UUID NOT NULL REFERENCES km_users(id),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY(symbol,expires_at,duration_minutes))`);
+   const stored=await database().query("SELECT symbol,expires_at,reason FROM km_cfd_round_incident_reviews WHERE duration_minutes=$1 AND expires_at>$2 AND expires_at<=$3",[duration,new Date(start),new Date(start+86400000+period)]);
+   const reviews=new Map<string,string>();
+   for(const x of stored.rows){const when=new Date(x.expires_at).getTime(),r=getCfdRound(when-1,duration as RoundDuration);
+    if(r.day===date)reviews.set(x.symbol+":"+r.round,x.reason);
+   }
+   const products=symbol==="ALL"?[...new Set([...q.rows.map(x=>x.product),...stored.rows.map(x=>x.symbol)])].sort():[symbol];
+   const rounds=products.flatMap(product=>Array.from({length:1440/duration},(_,i)=>{
+    const startsAt=start+i*period,endsAt=startsAt+period,ref=getCfdRound(endsAt-1,duration as RoundDuration);
+    const cnt=counts.get(product+":"+ref.round),incidentReason=reviews.get(product+":"+ref.round)||null;
+    return {symbol:product,round:ref.round,roundId:ref.roundId,startsAt,endsAt,orders:cnt?.orders||0,active:cnt?.active||0,settled:cnt?.settled||0,amountKrw:cnt?.amountKrw||"0",incidentReason};
+   }));
    return NextResponse.json({rounds},{headers:{"Cache-Control":"private, no-store"}});
   }
   const endMs=start+round*period;
@@ -45,7 +60,13 @@ export async function GET(req:NextRequest){
     (SELECT json_build_object('id',c.id,'status',c.status,'requested_result',c.requested_result)
      FROM km_cfd_correction_requests c WHERE c.order_id=o.id ORDER BY c.created_at DESC LIMIT 1) AS correction
     FROM km_cfd_orders o JOIN km_users u ON u.id=o.user_id
-    WHERE o.duration_minutes=$1 AND o.expires_at=$2 AND ($3='ALL' OR o.symbol=$3)
+    WHERE o.duration_minutes=$1 AND o.expires_at=$2 AND ($3='ALL' OR o.symbol=$3 OR ($3='NQ' AND o.symbol ~ '^NQ[FGHJKMNQUVXZ][0-9]{1,2}
+    ORDER BY o.created_at DESC LIMIT 1000`,
+    [duration,new Date(endMs),symbol]);
+  return NextResponse.json({orders:q.rows,round:getCfdRound(endMs-1,duration as RoundDuration)},{headers:{"Cache-Control":"private, no-store"}});
+ }catch(e){console.error("CFD_ROUND_CORRECTION_LOOKUP_FAILED",e instanceof Error?e.message:"UNKNOWN");return NextResponse.json({error:"ROUND_LOOKUP_UNAVAILABLE"},{status:503})}
+}
+))
     ORDER BY o.created_at DESC LIMIT 1000`,
     [duration,new Date(endMs),symbol]);
   return NextResponse.json({orders:q.rows,round:getCfdRound(endMs-1,duration as RoundDuration)},{headers:{"Cache-Control":"private, no-store"}});
