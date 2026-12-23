@@ -16,8 +16,6 @@ export default function CfdRoundCorrections(){
  const [rounds,setRounds]=useState<Round[]>([]),[chosen,setChosen]=useState<Round|null>(null),[orders,setOrders]=useState<Order[]>([]);
  const [selected,setSelected]=useState<Order|null>(null),[result,setResult]=useState("AUTO"),[reason,setReason]=useState(""),[preview,setPreview]=useState<Preview|null>(null);
  const [roundDirection,setRoundDirection]=useState("AUTO"),[roundReason,setRoundReason]=useState(""),[roundPreview,setRoundPreview]=useState<{count:number;up:number;down:number}|null>(null);
- const [incidentReason,setIncidentReason]=useState(""),[incidentSaving,setIncidentSaving]=useState(false);
- const [correctedPrice,setCorrectedPrice]=useState(""),[evidence,setEvidence]=useState(""),[priceReason,setPriceReason]=useState(""),[pricePreview,setPricePreview]=useState<{matched:number;affected:number;deltaKrw:number;oldPrice:string|null;newPrice:number}|null>(null),[priceSaving,setPriceSaving]=useState(false);
  const [loading,setLoading]=useState(false),[orderLoading,setOrderLoading]=useState(false),[saving,setSaving]=useState(false);
  const [error,setError]=useState(""),[notice,setNotice]=useState("");
  const symbols=useMemo(()=>[...new Set(["BTCUSDT","ETHUSDT","SOLUSDT","XRPUSDT","BNBUSDT","DOGEUSDT","XAUUSD","NQ",...rounds.map(x=>x.symbol)])].sort(),[rounds]);
@@ -40,14 +38,12 @@ export default function CfdRoundCorrections(){
  }
  useEffect(()=>{const controller=new AbortController();setChosen(null);setOrders([]);setRoundPreview(null);void refreshRounds(controller.signal);return()=>controller.abort()},[date,duration,symbol]);
  async function showRound(round:Round){
-  setChosen(round);setSelected(null);setOrders([]);setRoundPreview(null);setRoundDirection(round.overrideOutcome||"AUTO");setRoundReason(round.overrideReason||"");setPricePreview(null);setCorrectedPrice("");setEvidence("");setPriceReason("");setIncidentReason(round.incidentReason||"");setOrderLoading(true);setError("");
+  setChosen(round);setSelected(null);setOrders([]);setRoundPreview(null);setRoundDirection(round.overrideOutcome||"AUTO");setRoundReason(round.overrideReason||"");setOrderLoading(true);setError("");
   try{
    const p=new URLSearchParams({date,duration:String(duration),symbol:round.symbol,round:String(round.round)});
    const r=await fetch("/api/admin/cfd-corrections/rounds?"+p,{cache:"no-store"});
    const j=await r.json();if(!r.ok)throw Error(j.error||"주문 조회 실패");
    setOrders(j.orders||[]);if(j.roundOverride){setRoundDirection(j.roundOverride.outcome||"AUTO");setRoundReason(j.roundOverride.reason||"")}
-   const check=await fetch("/api/admin/cfd-corrections/rounds/price?"+p,{cache:"no-store"});
-   if(check.ok){const saved=await check.json();if(saved.record){setCorrectedPrice(String(saved.record.exit_price));setEvidence(String(saved.record.evidence_source||""));setPriceReason(String(saved.record.reason||""))}}
   }catch(e){setError(e instanceof Error?e.message:"주문 목록을 불러오지 못했습니다.")}
   finally{setOrderLoading(false)}
  }
@@ -82,32 +78,6 @@ export default function CfdRoundCorrections(){
   }catch(e){setError(e instanceof Error?e.message:"회차 예약 실패")}
   finally{setSaving(false)}
  }
- async function applyRoundPrice(dryRun:boolean){
-  if(!chosen||priceSaving)return;
-  const value=Number(correctedPrice);
-  if(!Number.isFinite(value)||value<=0){setError("검증된 종료 가격을 입력해 주세요.");return}
-  if(evidence.trim().length<8||priceReason.trim().length<10){setError("시세 확인 자료(8자 이상)와 정정 사유(10자 이상)를 입력해 주세요.");return}
-  if(!dryRun&&!pricePreview){setError("정정 전에 영향 거래와 금액을 먼저 확인해 주세요.");return}
-  if(!dryRun&&!confirm(chosen.round+"회차 종료 가격을 "+correctedPrice+"로 정정하고 "+pricePreview?.affected+"건의 지급 차액 "+currency(pricePreview?.deltaKrw||0)+"을 반영하시겠습니까?"))return;
-  setPriceSaving(true);setError("");setNotice("");
-  try{
-   const r=await fetch("/api/admin/cfd-corrections/rounds/price",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({date,symbol:chosen.symbol,duration,round:chosen.round,exitPrice:value,evidence:evidence.trim(),reason:priceReason.trim(),dryRun})});
-   const data=await r.json();if(!r.ok)throw Error(data.error||"회차 가격 정정 실패");
-   if(dryRun)setPricePreview(data);
-   else{setPricePreview(null);const row=chosen;await showRound(row);setNotice("회차 정정 완료: 영향 "+data.affected+"건, 지급 차액 "+currency(data.deltaKrw)+". 주문이 0건이어도 해당 회차의 수정 가격은 저장됩니다.");void refreshRounds()}
-  }catch(e){setError(e instanceof Error?e.message:"가격 정정 실패")}
-  finally{setPriceSaving(false)}
- }
- async function recordIncident(){
-  if(!chosen||incidentSaving)return;
-  if(incidentReason.trim().length<10){setError("오류 내용을 10자 이상 기록해 주세요.");return}
-  setIncidentSaving(true);setError("");setNotice("");
-  try{
-   const resp=await fetch("/api/admin/cfd-corrections/rounds/incident",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({date,symbol:chosen.symbol,duration,round:chosen.round,reason:incidentReason.trim()})});
-   const data=await resp.json();if(!resp.ok)throw Error(data.error||"오류 회차 등록 실패");
-   setChosen({...chosen,incidentReason:incidentReason.trim()});setNotice(chosen.round+"회차 오류 검토 기록을 저장했습니다. 거래 승패나 지갑 잔액은 변경되지 않습니다.");void refreshRounds();
-  }catch(e){setError(e instanceof Error?e.message:"오류 회차 등록 실패")}finally{setIncidentSaving(false)}
- }
  const button:React.CSSProperties={padding:"11px 16px",border:"1px solid #cbd6e5",borderRadius:9,background:"#fff",color:"#244063",fontWeight:750,cursor:"pointer"};
  return <main style={{maxWidth:1200,margin:"0 auto",padding:"clamp(12px,2vw,25px)",color:"#203552",background:"#f6f8fb",minHeight:"75vh",borderRadius:14}}>
   <header style={{display:"flex",gap:12,justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",marginBottom:20}}>
@@ -136,24 +106,6 @@ export default function CfdRoundCorrections(){
   </section>
   {chosen&&<section style={{background:"#fff",border:"1px solid #e1e7f0",borderRadius:13,padding:17}}>
    <h2 style={{fontSize:17,fontWeight:800,marginBottom:12}}>{chosen.round}회차 · {label(chosen.symbol)} <span style={{fontSize:12,color:"#74869d",fontWeight:500}}>{time(chosen.startsAt)} ~ {time(chosen.endsAt)}</span></h2>
-   <div style={{border:"1px solid #c6d7ef",background:"#f2f7ff",borderRadius:12,padding:16,marginBottom:16}}>
-    <h3 style={{fontWeight:850,fontSize:16,marginBottom:7}}>회차 종료시세 판정보정</h3>
-    <p style={{fontSize:12,color:"#63758f",marginBottom:12}}>회원 주문이 없어도 회차를 선택할 수 있습니다. 종료된 회차의 잘못된 시세를 정정하면 해당 회차의 모든 정산 완료 거래를 재계산하고, 시세 오류로 대기 중인 거래도 정정 가격으로 처리합니다. 원본 시세와 변경 이력은 보존됩니다.</p>
-    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:10}}>
-     <label style={{fontSize:12,fontWeight:750}}>확인된 회차 종료가<input type="number" inputMode="decimal" min="0.00000001" step="any" value={correctedPrice} onChange={e=>{setCorrectedPrice(e.target.value);setPricePreview(null)}} style={{...inputStyle,marginTop:6}} placeholder="검증된 종료가"/></label>
-     <label style={{fontSize:12,fontWeight:750}}>시세 확인 자료<input value={evidence} maxLength={1000} onChange={e=>{setEvidence(e.target.value);setPricePreview(null)}} style={{...inputStyle,marginTop:6}} placeholder="공식 시세 기준시각·자료 출처"/></label>
-     <label style={{fontSize:12,fontWeight:750}}>정정 사유<input value={priceReason} maxLength={2000} onChange={e=>{setPriceReason(e.target.value);setPricePreview(null)}} style={{...inputStyle,marginTop:6}} placeholder="발생 오류·조치 내용"/></label>
-    </div>
-    {pricePreview&&<p style={{fontSize:13,margin:"12px 0",fontWeight:750,color:"#244c83"}}>정정 대상 {pricePreview.matched}건 · 변경 {pricePreview.affected}건 · 지갑 정산 차액 {currency(pricePreview.deltaKrw)}</p>}
-    <div style={{display:"flex",gap:9,marginTop:13,flexWrap:"wrap"}}><button type="button" disabled={priceSaving} onClick={()=>void applyRoundPrice(true)} style={button}>정정 영향 확인</button><button type="button" disabled={priceSaving||!pricePreview} onClick={()=>void applyRoundPrice(false)} style={{...button,background:"#315dbc",borderColor:"#315dbc",color:"#fff"}}>검증 가격으로 회차 정정</button></div>
-    {chosen.endsAt>Date.now()&&<p style={{fontSize:12,color:"#a45b27",marginTop:8}}>아직 종료되지 않은 회차는 지정 및 오류 기록만 가능하며, 종료 시세 정정은 회차 만기 후 적용됩니다.</p>}
-   </div>
-   <div style={{border:"1px solid #d7e1ef",background:"#f8fbff",borderRadius:11,padding:15,marginBottom:16}}>
-    <h3 style={{fontWeight:800,fontSize:15}}>이 회차 오류 검토 기록</h3>
-    <p style={{fontSize:12,color:"#63758f",margin:"6px 0 12px"}}>주문이 0건이어도 회차와 오류 내용을 저장할 수 있습니다. 시장 판정과 잔액은 임의 변경하지 않습니다.</p>
-    <label style={{fontSize:12,fontWeight:750}}>장애·오류 내용<textarea rows={2} value={incidentReason} onChange={e=>setIncidentReason(e.target.value)} maxLength={2000} placeholder="발생한 시세·결과 처리 오류를 10자 이상 기록" style={{...inputStyle,marginTop:6}}/></label>
-    <button type="button" disabled={incidentSaving} onClick={()=>void recordIncident()} style={{padding:"10px 16px",background:"#294e88",border:0,color:"#fff",fontWeight:700,borderRadius:8,marginTop:10}}>{incidentSaving?"저장 중":"오류 회차 기록 저장"}</button>
-   </div>
    <div style={{border:"2px solid #315dbc",background:"#f4f8ff",borderRadius:12,padding:16,marginBottom:16}}>
     <h3 style={{fontWeight:850,fontSize:17,marginBottom:7}}>회차 판정보정</h3>
     <p style={{fontSize:12,color:"#63758f",marginBottom:12}}>이 회차 자체의 결과를 저장합니다. 거래가 없어도 저장되며, 해당 회차 정산 시 모든 주문에 같은 회차 판정이 적용됩니다. 개별 판정보정은 예외 처리용으로 그대로 유지됩니다.</p>
