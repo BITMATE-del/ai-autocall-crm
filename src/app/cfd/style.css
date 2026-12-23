@@ -32,8 +32,8 @@
 .ct .choice button.down:not(.active){color:#376bc5}
 .ct .up.active{background:#fff0f3;border-color:#e97891;color:#c82344}
 .ct .down.active{background:#edf4ff;border-color:#79a2ef;color:#2463c9}
-.ct .submit.submitUp:not(:disabled){background:#3468ba;color:#fff}
-.ct .submit.submitDown:not(:disabled){background:#356cce;color:#fff}
+.ct .submit.submitUp:not(:disabled){background:#c84b63;color:#fff}
+.ct .submit.submitDown:not(:disabled){background:#3468ba;color:#fff}
 .ct .submit:disabled{background:#aeb5bf!important;color:#fff!important;cursor:not-allowed;opacity:.85}
 
 
@@ -62,8 +62,8 @@
 /* Always show both trade directions at the actual order action area. */
 .ct .cfdOrderActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%}
 .ct .cfdOrderActions .submit{min-width:0;width:100%;height:48px;font-size:14px;white-space:nowrap}
-.ct .cfdOrderActions .submitUp:not(:disabled){background:#3468ba}
-.ct .cfdOrderActions .submitDown:not(:disabled){background:#c34b63}
+.ct .cfdOrderActions .submitUp:not(:disabled){background:#c84b63}
+.ct .cfdOrderActions .submitDown:not(:disabled){background:#3468ba}
 @media(max-width:440px){.ct .cfdOrderActions{gap:8px}.ct .cfdOrderActions .submit{height:50px;padding:0 5px;font-size:13px;letter-spacing:-.35px}}
 
 /* Four duration choices without four cramped horizontal columns */
