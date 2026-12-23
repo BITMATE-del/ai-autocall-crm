@@ -3,6 +3,7 @@ import {NextResponse} from "next/server";
 import {randomUUID,timingSafeEqual} from "node:crypto";
 import {database} from "@/lib/auth";
 import {verifyCFDOutcome,type OriginalCFD} from "@/lib/cfd-correction-verify";
+import {ensureCFDRoundPriceCorrections,correctedRoundPrice} from "@/lib/cfd-round-price-correction";
 export const dynamic="force-dynamic";
 export const maxDuration=60;
 function authorized(header:string|null){const secret=process.env.CRON_SECRET;if(!secret||secret.length<24||!header?.startsWith("Bearer "))return false;const a=Buffer.from(header.slice(7)),b=Buffer.from(secret);return a.length===b.length&&timingSafeEqual(a,b)}
@@ -15,7 +16,13 @@ await ensureCFDActiveOverrides();
 try{
 const r=await database().query("SELECT id,user_id,symbol,direction,duration_minutes,amount_krw,entry_price,exit_price,result,payout_krw,status,created_at,expires_at FROM km_cfd_orders WHERE status='ACTIVE' AND expires_at<=NOW() ORDER BY expires_at,id LIMIT 8");
 for(const o of r.rows){try{
- const valid=await verifyCFDOutcome(o as OriginalCFD);
+ await ensureCFDRoundPriceCorrections();
+ const corrected=await correctedRoundPrice(database(),o.symbol,Number(o.duration_minutes),new Date(o.expires_at));
+ const valid=corrected?(()=>{
+  const stake=Number(o.amount_krw),entry=Number(o.entry_price),delta=Math.sign(corrected.price-entry)*(o.direction==="UP"?1:-1);
+  const result=delta===0?"DRAW":delta>0?"WIN":"LOSS";
+  return {result,payout:result==="WIN"?Math.floor(stake*1.95):result==="DRAW"?stake:0,exit:corrected.price,source:corrected.source,verifiedAt:new Date().toISOString(),expiry:new Date(o.expires_at).toISOString()};
+ })():await verifyCFDOutcome(o as OriginalCFD);
  const c=await database().connect();
  try{await c.query("BEGIN");
  const claim=(await c.query("SELECT * FROM km_cfd_orders WHERE id=$1 FOR UPDATE",[o.id])).rows[0];
