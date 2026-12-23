@@ -38,7 +38,14 @@ const[stockDetails,setStockDetails]=useState<{symbol:string;open:number|null;hig
 useEffect(()=>{if(market!=="STOCK"||tab!=="종목정보"){setStockDetails(null);return}const ctl=new AbortController();setStockDetails(null);fetch("/api/stocks/details?symbol="+encodeURIComponent(selected),{signal:ctl.signal,cache:"no-store"}).then(async r=>r.ok?r.json():null).then(j=>{if(!ctl.signal.aborted&&j?.symbol===selected)setStockDetails(j)}).catch(()=>{});return()=>ctl.abort()},[market,tab,selected]);
 
 const[paperStatus,setPaperStatus]=useState("");const[stockResults,setStockResults]=useState<{id:string;symbol:string;result:string;profitKrw:number;roiPercent:number|null;settledAt:string;qty:number}[]>([]);const[stockResultError,setStockResultError]=useState("");const[stockShareId,setStockShareId]=useState<string|null>(null);
-const[extraStock,setExtraStock]=useState<Item|null>(null);const[catalogResults,setCatalogResults]=useState<{code:string;name:string;market:string}[]>([]);
+const[extraStock,setExtraStock]=useState<Item|null>(null);
+useEffect(()=>{
+ const url=new URLSearchParams(window.location.search),code=url.get("stock"),side=url.get("side"),name=url.get("name");
+ if(!code||!/^\d{6}$/.test(code)||side!=="sell")return;
+ setMarket("STOCK");setSelected(code);setSide("sell");setOrderType("시장가");setVerifiedQuote(null);setNaverData(null);
+ setExtraStock({code,name:name?.trim().slice(0,70)||code,price:0,prev:0,icon:(name||code).slice(0,2)});
+},[]);
+const[catalogResults,setCatalogResults]=useState<{code:string;name:string;market:string}[]>([]);
 const[catalogState,setCatalogState]=useState("한글 · 영문 종목명 또는 종목코드 검색");
 useEffect(()=>{if(market!=="STOCK"||!search.trim()){setCatalogResults([]);return}const controller=new AbortController();const id=setTimeout(()=>{fetch("/api/stocks/catalog?q="+encodeURIComponent(search),{signal:controller.signal}).then(async r=>{const j=await r.json();if(!r.ok)throw Error(j.error);setCatalogResults(j.items||[]);setCatalogState((j.source==="KIS_OFFICIAL_MASTER"||j.source==="KIS_OFFICIAL_MASTER_FALLBACK")?"KIS 공식 상장 종목 목록":j.source==="PUBLIC_DIRECTORY_FALLBACK"?"종목 목록 대체 제공":"국내주식 종목 목록")}).catch(()=>{if(!controller.signal.aborted){setCatalogResults([]);setCatalogState("KRX 종목 목록을 불러올 수 없습니다")}})},300);return()=>{clearTimeout(id);controller.abort()}},[search,market]);
 const loadPaper=async()=>{try{const r=await fetch("/api/stocks/paper",{cache:"no-store"});if(r.status===401){setPaperStatus("로그인 후 거래 내역을 확인할 수 있습니다.");return}const j=await r.json();if(!r.ok)throw Error(j.error);setPaper(j);setPaperStatus("")}catch{setPaperStatus("거래 내역을 불러오지 못했습니다.")}};
