@@ -41,15 +41,19 @@ export async function GET(req:NextRequest){
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     PRIMARY KEY(symbol,expires_at,duration_minutes))`);
    const stored=await database().query("SELECT symbol,expires_at,reason FROM km_cfd_round_incident_reviews WHERE duration_minutes=$1 AND expires_at>$2 AND expires_at<=$3",[duration,new Date(start),new Date(start+86400000+period)]);
+   const overrides=await database().query("SELECT symbol,expires_at,outcome,reason FROM km_cfd_round_overrides WHERE duration_minutes=$1 AND expires_at>$2 AND expires_at<=$3",[duration,new Date(start),new Date(start+86400000+period)]);
    const reviews=new Map<string,string>();
    for(const x of stored.rows){const when=new Date(x.expires_at).getTime(),r=getCfdRound(when-1,duration as RoundDuration);
     if(r.day===date)reviews.set(x.symbol+":"+r.round,x.reason);
    }
-   const products=symbol==="ALL"?[...new Set([...q.rows.map(x=>x.product),...stored.rows.map(x=>x.symbol)])].sort():[symbol];
+   const roundRules=new Map<string,{outcome:string;reason:string}>();
+   for(const x of overrides.rows){const when=new Date(x.expires_at).getTime(),r=getCfdRound(when-1,duration as RoundDuration);if(r.day===date)roundRules.set(x.symbol+":"+r.round,{outcome:x.outcome,reason:x.reason})}
+   const products=symbol==="ALL"?[...new Set([...q.rows.map(x=>x.product),...stored.rows.map(x=>x.symbol),...overrides.rows.map(x=>x.symbol)])].sort():[symbol];
    const rounds=products.flatMap(product=>Array.from({length:1440/duration},(_,i)=>{
     const startsAt=start+i*period,endsAt=startsAt+period,ref=getCfdRound(endsAt-1,duration as RoundDuration);
     const cnt=counts.get(product+":"+ref.round),incidentReason=reviews.get(product+":"+ref.round)||null;
-    return {symbol:product,round:ref.round,roundId:ref.roundId,startsAt,endsAt,orders:cnt?.orders||0,active:cnt?.active||0,settled:cnt?.settled||0,amountKrw:cnt?.amountKrw||"0",incidentReason};
+    const rule=roundRules.get(product+":"+ref.round)||null;
+    return {symbol:product,round:ref.round,roundId:ref.roundId,startsAt,endsAt,orders:cnt?.orders||0,active:cnt?.active||0,settled:cnt?.settled||0,amountKrw:cnt?.amountKrw||"0",incidentReason,overrideOutcome:rule?.outcome||"AUTO",overrideReason:rule?.reason||null};
    }));
    return NextResponse.json({rounds},{headers:{"Cache-Control":"private, no-store"}});
   }
@@ -63,6 +67,7 @@ export async function GET(req:NextRequest){
     WHERE o.duration_minutes=$1 AND o.expires_at=$2 AND ($3='ALL' OR o.symbol=$3 OR ($3='NQ' AND o.symbol LIKE 'NQ%'))
     ORDER BY o.created_at DESC LIMIT 1000`,
     [duration,new Date(endMs),symbol]);
-  return NextResponse.json({orders:q.rows,round:getCfdRound(endMs-1,duration as RoundDuration)},{headers:{"Cache-Control":"private, no-store"}});
+  const rule=(await database().query("SELECT outcome,reason FROM km_cfd_round_overrides WHERE symbol=$1 AND duration_minutes=$2 AND expires_at=$3",[symbol,duration,new Date(endMs)])).rows[0]||null;
+  return NextResponse.json({orders:q.rows,round:getCfdRound(endMs-1,duration as RoundDuration),roundOverride:rule?{outcome:rule.outcome,reason:rule.reason}:{outcome:"AUTO",reason:""}},{headers:{"Cache-Control":"private, no-store"}});
  }catch(e){console.error("CFD_ROUND_CORRECTION_LOOKUP_FAILED",e instanceof Error?e.message:"UNKNOWN");return NextResponse.json({error:"ROUND_LOOKUP_UNAVAILABLE"},{status:503})}
 }
