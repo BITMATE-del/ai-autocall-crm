@@ -8,7 +8,7 @@ export default function Page(){
  const [webhook,setWebhook]=useState<{configuredUrl:string|null;expectedUrl:string;pendingUpdates:number|null;lastErrorMessage:string|null}|null>(null);
  async function setup(){setBusy(true);setStatus("");try{
  const r=await fetch("/api/admin/telegram/setup",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
- const j=await r.json();if(!r.ok)throw Error(j.message||j.error||"웹훅 연결 실패");setStatus("웹훅 연결 완료");
+ const j=await r.json();if(!r.ok)throw Error(j.message||j.error||"웹훅 연결 실패");setStatus("웹훅 등록 및 주소 검증 완료");
  }catch(e){setStatus(e instanceof Error?e.message:"연결 실패")}finally{setBusy(false)}}
  async function checkWebhook(){try{const r=await fetch("/api/admin/telegram/setup",{cache:"no-store"});const j=await r.json().catch(()=>null);if(!r.ok||!j?.ok)throw Error(j?.message||j?.error||"연결 상태 확인 실패");setWebhook(j);setStatus(j.configuredUrl===j.expectedUrl?"웹훅 주소 정상":"웹훅 주소 확인 필요")}catch(e){setStatus(e instanceof Error?e.message:"상태 확인 실패")}}
  async function dispatchNow(){
@@ -30,8 +30,8 @@ export default function Page(){
  }catch(e){setStatus(String(e))}}
  return <><div className="am-heading"><h1>텔레그램 운영 알림</h1></div>
  <section style={{background:"white",padding:20,borderRadius:12,marginBottom:14,maxWidth:730}}>
-  <p>Railway 신규 HFM 관리자 서비스의 Variables에 HFM_TELEGRAM_BOT_TOKEN 및 HFM_TELEGRAM_WEBHOOK_SECRET을 등록한 다음 봇 웹훅을 연결하세요.</p>
-  <p style={{fontSize:12,color:"#67768a",lineHeight:1.7}}>Railway → meta5ft-hfm-02 → hfm-02-admin → Variables에서 설정합니다. 웹훅은 신규 HFM 관리자 도메인으로만 연결되며 기존 META5FT 서버에는 영향을 주지 않습니다.</p>
+  <p>JAY SOL 전용 봇의 토큰(HFM_TELEGRAM_BOT_TOKEN)을 Railway jay-sol-admin 환경변수에 등록하면 웹훅을 연결할 수 있습니다. 웹훅 인증키는 서버에 미리 준비되어 있습니다.</p>
+  <p style={{fontSize:12,color:"#67768a",lineHeight:1.7}}>Railway → jay-sol-clone → jay-sol-admin → Variables. 웹훅 수신 주소: https://admin.hfm-cfd.co.kr/api/telegram/webhook. 한 봇에는 웹훅 주소 하나만 사용할 수 있으므로 기존 서버에서 사용하는 봇 토큰은 재사용하지 마세요.</p>
   <button disabled={busy} onClick={setup}>{busy?"연결 중":"봇 웹훅 연결"}</button>{" "}<button onClick={checkWebhook}>웹훅 상태 확인</button>
   {webhook&&<p>웹훅: {webhook.configuredUrl===webhook.expectedUrl?"정상":"설정 불일치"} · 대기 업데이트: {webhook.pendingUpdates??"확인 불가"}{webhook.lastErrorMessage?" · 최근 오류: "+webhook.lastErrorMessage:""}</p>}
   {status&&<p role="status">{status}</p>}
