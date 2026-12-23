@@ -127,3 +127,9 @@
 
 /* Nasdaq futures historical-feed status; no provider diagnostics on member screen. */
 .ct .cfdNasdaqChartPending{font-size:12px;color:#75859b;padding:10px 2px;margin:0;text-align:center}
+
+/* Historical NQ candles: progressive archive paging and clear mobile controls. */
+.ct .cfdNasdaqHistoryActions{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;margin:8px 0 2px}
+.ct .cfdNasdaqHistoryActions button{border:1px solid #d4dfef;border-radius:8px;background:#f6f9ff;color:#365b91;font-weight:700;font-size:12px;min-height:36px;padding:8px 15px;cursor:pointer}
+.ct .cfdNasdaqHistoryActions button:disabled{opacity:.6;cursor:wait}
+@media(max-width:600px){.ct .cfdNasdaqHistoryActions button{width:100%;min-height:42px}}
