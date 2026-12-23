@@ -64,14 +64,14 @@ const {Client}=require('pg'),{randomBytes,createHmac}=require('node:crypto');
  setTimeout(async()=>{
   const base='http://127.0.0.1:'+process.env.PORT;
   const admin=process.env.KM_SERVICE_MODE==='admin';
-  const paths=admin?['/admin','/partner/login']:['/','/auth','/assets/brand/hfm-korea-original-logo.png','/api/stocks/quote?symbol=005930','/api/crypto/markets','/api/commodities/health'];
+  const paths=admin?['/admin','/partner/login']:['/','/auth','/assets/brand/hfm-korea-original-logo.png','/api/stocks/quote?symbol=005930','/api/crypto/markets','/api/commodities/health','/api/futures/nasdaq/candles?interval=1m','/api/futures/nasdaq/quote'];
   await Promise.all(paths.map(async path=>{
    try {
     const r=await fetch(base+path,{redirect:'manual',headers:{},signal:AbortSignal.timeout(20000)});
     let result=r.headers.get('content-type')?.split(';')[0];
     if(path.startsWith('/api/')){
      const j=await r.json();
-     result=j.quote?.price>0?'stock quote '+j.quote.asOf:j.markets?'coins '+j.markets.filter(m=>m.price>0).length:j.statuses?.[0]?.quoteAvailable?'gold quote '+j.statuses[0].asOf:'unavailable';
+     result=j.candles?.length?'NQ candles '+j.candles.length:j.symbol==='NQ'?(j.quoteAvailable?'NQ price ready':'NQ quote awaiting active market'):j.quote?.price>0?'stock quote '+j.quote.asOf:j.markets?'coins '+j.markets.filter(m=>m.price>0).length:j.statuses?.[0]?.quoteAvailable?'gold quote '+j.statuses[0].asOf:'unavailable';
     }else if(result==='text/html'){const html=await r.text();result='logo='+html.includes('hfm-korea-original-logo.png')}
     console.log('HFM02_CHECK',path,r.status,result)
    }catch{ console.log('HFM02_CHECK',path,'failed') }
