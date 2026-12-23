@@ -16,7 +16,8 @@ export default function CfdHistoryChart({symbol}:{symbol:string}){
   const load=async()=>{
    if(cancelled||busy||document.visibilityState==="hidden")return;busy=true;
    try{
-    const response=await fetch("/api/crypto/candles?symbol="+encodeURIComponent(symbol)+"&interval="+interval+(initialized?"&latest=1":""),{cache:"no-store",signal:AbortSignal.timeout(initialized?12000:28000)});
+    const endpoint=symbol==="NQ"?"/api/futures/nasdaq/candles?interval="+interval:"/api/crypto/candles?symbol="+encodeURIComponent(symbol)+"&interval="+interval;
+    const response=await fetch(endpoint+(initialized?"&latest=1":""),{cache:"no-store",signal:AbortSignal.timeout(initialized?12000:28000)});
     if(!response.ok)throw Error("CANDLE_HTTP_"+response.status);
     const j=await response.json();const raw=(j.candles||[]) as Candle[];
     const values=raw.filter(b=>Number.isFinite(b.time)&&Number.isFinite(b.open)&&b.open>0&&b.high>=Math.max(b.open,b.close)&&b.low<=Math.min(b.open,b.close)).sort((a,b)=>a.time-b.time);
