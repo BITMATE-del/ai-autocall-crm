@@ -46,3 +46,22 @@
  .fundingForm input,.fundingForm textarea{max-width:100%;min-width:0}
 }
 @media(max-width:380px){.myMetric{padding:12px}.myMetric strong{font-size:17px}.myMain{padding-inline:10px}}
+
+/* My Assets: stock holdings, matched to the existing clean trade history table. */
+.myPositionPanel{border-top:1px solid #e8edf5;background:#fff;padding:0 0 11px}
+.myPositionHeading{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:19px 21px 13px}
+.myPositionHeading h3{font-size:16px;font-weight:800;color:#24344f;margin:0}
+.myPositionHeading span{font-size:11px;color:#8997a9}
+.myPositionTable{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.myPositionTable table{width:100%;border-collapse:collapse;min-width:860px;font-size:12px}
+.myPositionTable th{background:#fafbfd;color:#8694a8;text-align:left;padding:13px 12px;font-size:11px;font-weight:700;white-space:nowrap;border-bottom:1px solid #e9eef5}
+.myPositionTable td{padding:15px 12px;border-bottom:1px solid #edf1f6;color:#45546d;white-space:nowrap;vertical-align:middle}
+.myPositionTable td:first-child,.myPositionTable th:first-child{padding-left:21px}
+.myPositionTable .myStockIdentity{min-width:115px}
+.myHoldingStatus{font-size:11px;font-weight:700;color:#426eb7}
+.myPositionTable .myPnlGain{color:#de455d;font-weight:800}
+.myPositionTable .myPnlLoss{color:#356ac5;font-weight:800}
+.mySellPosition{display:inline-flex;align-items:center;justify-content:center;min-height:33px;padding:7px 14px;border-radius:7px;border:1px solid #d8e0ec;background:#f5f7fb;color:#365b92;font-weight:800;text-decoration:none}
+.mySellPosition.disabled{opacity:.5;cursor:not-allowed}
+.myPositionEmpty{margin:0;padding:23px;color:#8796aa;font-size:13px;text-align:center}
+@media(max-width:640px){.myPositionHeading{padding:18px 13px 12px}.myPositionTable th,.myPositionTable td{padding:13px 10px}.myPositionTable td:first-child,.myPositionTable th:first-child{padding-left:13px}}
