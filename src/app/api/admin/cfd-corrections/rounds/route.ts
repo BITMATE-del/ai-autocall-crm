@@ -1,6 +1,7 @@
 import {NextRequest,NextResponse} from "next/server";
 import {database,currentUser,isAdmin} from "@/lib/auth";
 import {ensureCFDActiveOverrides} from "@/lib/cfd-active-overrides";
+import {ensureCFDCorrectionSchema} from "@/lib/cfd-correction-schema";
 import {getCfdRound,type RoundDuration} from "@/lib/cfd-round";
 export const dynamic="force-dynamic";
 const denied=()=>NextResponse.json({error:"FORBIDDEN"},{status:403});
@@ -21,7 +22,7 @@ export async function GET(req:NextRequest){
  const begin=round===null?start:start+(round-1)*period;
  const end=round===null?start+86400000+period:begin+period;
  try{
-  await ensureCFDActiveOverrides();
+  await ensureCFDActiveOverrides();await ensureCFDCorrectionSchema();
   if(round===null){
    const q=await database().query(`SELECT symbol,expires_at,COUNT(*)::integer AS orders,COUNT(*) FILTER(WHERE status='ACTIVE')::integer AS active,
        COUNT(*) FILTER(WHERE status='SETTLED')::integer AS settled,
