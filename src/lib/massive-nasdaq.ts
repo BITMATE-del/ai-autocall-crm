@@ -48,13 +48,13 @@ export async function activeNasdaqContract(at=Date.now()){
  return sorted[0].ticker;
 }
 function nanosecondsToMs(value:unknown):number{
- try{const v=BigInt(String(value));return Number(v/1000000n)}catch{return NaN}
+ try{const v=BigInt(String(value));return Number(v/BigInt(1000000))}catch{return NaN}
 }
 export async function nasdaqLatestTrade(contract:string,cutoff?:number){
  if(!isNasdaqContract(contract))throw Error("INVALID_NASDAQ_CONTRACT");
  const params:Record<string,string>={sort:"timestamp.desc",limit:"25"};
  // At settlement we must not use any trade occurring after the exact expiry instant.
- if(cutoff!==undefined)params["timestamp.lte"]=(BigInt(Math.floor(cutoff))*1000000n).toString();
+ if(cutoff!==undefined)params["timestamp.lte"]=(BigInt(Math.floor(cutoff))*BigInt(1000000)).toString();
  const rows=await massive("/futures/v1/trades/"+contract,params);
  const latest=rows.map(row=>({price:Number(row.price),at:nanosecondsToMs(row.timestamp)}))
   .filter(row=>Number.isFinite(row.price)&&row.price>0&&Number.isSafeInteger(row.at)&&(cutoff===undefined||row.at<=cutoff))
