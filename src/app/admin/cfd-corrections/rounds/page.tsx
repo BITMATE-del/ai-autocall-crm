@@ -13,6 +13,7 @@ export default function CfdRoundCorrections(){
  const [date,setDate]=useState(currentDate),[duration,setDuration]=useState<3|5>(3),[symbol,setSymbol]=useState("ALL");
  const [rounds,setRounds]=useState<Round[]>([]),[chosen,setChosen]=useState<Round|null>(null),[orders,setOrders]=useState<Order[]>([]);
  const [selected,setSelected]=useState<Order|null>(null),[result,setResult]=useState("AUTO"),[reason,setReason]=useState(""),[preview,setPreview]=useState<Preview|null>(null);
+ const [roundDirection,setRoundDirection]=useState("AUTO"),[roundReason,setRoundReason]=useState(""),[roundPreview,setRoundPreview]=useState<{count:number;up:number;down:number}|null>(null);
  const [loading,setLoading]=useState(false),[orderLoading,setOrderLoading]=useState(false),[saving,setSaving]=useState(false);
  const [error,setError]=useState(""),[notice,setNotice]=useState("");
  const symbols=useMemo(()=>[...new Set(rounds.map(x=>x.symbol))].sort(),[rounds]);
@@ -29,7 +30,7 @@ export default function CfdRoundCorrections(){
  }
  useEffect(()=>{const controller=new AbortController();setChosen(null);setOrders([]);setSymbol("ALL");void refreshRounds(controller.signal);return()=>controller.abort()},[date,duration]);
  async function showRound(round:Round){
-  setChosen(round);setSelected(null);setOrders([]);setOrderLoading(true);setError("");setNotice("");
+  setChosen(round);setSelected(null);setOrders([]);setRoundPreview(null);setOrderLoading(true);setError("");
   try{
    const p=new URLSearchParams({date,duration:String(duration),symbol:round.symbol,round:String(round.round)});
    const r=await fetch("/api/admin/cfd-corrections/rounds?"+p,{cache:"no-store"});
@@ -52,8 +53,22 @@ export default function CfdRoundCorrections(){
    const resp=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
    const data=await resp.json();if(!resp.ok)throw Error(data.error||"보정 실패");
    if(dryRun){setPreview(data);setNotice("검증 결과와 지급 차액을 확인한 후 저장하세요.")}
-   else{const round=chosen;setSelected(null);setPreview(null);setNotice(selected.status==="ACTIVE"?"회차 내 거래의 판정보정 예약 완료":"정산 차액 "+Number(data.deltaKrw||0).toLocaleString("ko-KR")+"원 반영 완료");if(round)await showRound(round);void refreshRounds()}
+   else{const round=chosen;setSelected(null);setPreview(null);if(round)await showRound(round);setNotice(selected.status==="ACTIVE"?"회차 내 거래의 판정보정 예약 완료":"정산 차액 "+Number(data.deltaKrw||0).toLocaleString("ko-KR")+"원 반영 완료");void refreshRounds()}
   }catch(e){setError(e instanceof Error?e.message:"보정 처리에 실패했습니다.")}
+  finally{setSaving(false)}
+ }
+ async function applyWholeRound(dryRun:boolean){
+  if(!chosen||saving)return;
+  if(roundReason.trim().length<10){setError("회차 전체 예약 사유를 10자 이상 작성해 주세요.");return}
+  if(!dryRun&&!roundPreview){setError("회차 전체 적용 전에 대상 거래 건수를 미리 확인해 주세요.");return}
+  if(!dryRun&&!confirm(chosen.round+"회차 "+label(chosen.symbol)+"의 진행 중 거래 "+roundPreview?.count+"건에 "+(roundDirection==="UP"?"상승":roundDirection==="DOWN"?"하락":"자동")+" 방향 기준을 일괄 예약하시겠습니까? 거래별 원본 시장 판정과 예약 이력은 보존됩니다."))return;
+  setSaving(true);setError("");
+  try{
+   const response=await fetch("/api/admin/cfd-corrections/rounds/apply",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({date,duration,round:chosen.round,symbol:chosen.symbol,direction:roundDirection,reason:roundReason.trim(),dryRun})});
+   const data=await response.json();if(!response.ok)throw Error(data.error||"회차 예약 실패");
+   if(dryRun){setRoundPreview({count:data.count,up:data.up,down:data.down})}
+   else{const session=chosen;setRoundPreview(null);await showRound(session);setNotice("회차 전체 예약 완료 · "+data.count+"건. 원본 거래 기록과 감사 내역을 유지합니다.");void refreshRounds()}
+  }catch(e){setError(e instanceof Error?e.message:"회차 예약 실패")}
   finally{setSaving(false)}
  }
  const button:React.CSSProperties={padding:"11px 16px",border:"1px solid #cbd6e5",borderRadius:9,background:"#fff",color:"#244063",fontWeight:750,cursor:"pointer"};
@@ -82,6 +97,16 @@ export default function CfdRoundCorrections(){
   </section>
   {chosen&&<section style={{background:"#fff",border:"1px solid #e1e7f0",borderRadius:13,padding:17}}>
    <h2 style={{fontSize:17,fontWeight:800,marginBottom:12}}>{chosen.round}회차 · {label(chosen.symbol)} <span style={{fontSize:12,color:"#74869d",fontWeight:500}}>{time(chosen.startsAt)} ~ {time(chosen.endsAt)}</span></h2>
+   {orders.some(o=>o.status==="ACTIVE")&&<div style={{border:"1px solid #d7e1ef",background:"#f9fbff",borderRadius:11,padding:15,marginBottom:16}}>
+    <h3 style={{fontWeight:800,fontSize:15,marginBottom:7}}>이 회차 전체 판정보정 예약</h3>
+    <p style={{fontSize:12,color:"#63758f",marginBottom:12}}>진행 중인 주문에만 적용됩니다. 상승을 선택하면 상승 주문은 수익, 하락 주문은 손실로 예약되며 반대 선택 시 결과도 반대입니다. 정산 완료 거래는 아래에서 개별 검토하세요.</p>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:10}}>
+     <label style={{fontSize:12,fontWeight:750}}>회차 방향<select value={roundDirection} style={{...inputStyle,marginTop:6}} onChange={e=>{setRoundDirection(e.target.value);setRoundPreview(null)}}><option value="AUTO">자동 시장 판정으로 복원</option><option value="UP">상승</option><option value="DOWN">하락</option></select></label>
+     <label style={{fontSize:12,fontWeight:750}}>판정 사유<input style={{...inputStyle,marginTop:6}} value={roundReason} maxLength={2000} onChange={e=>{setRoundReason(e.target.value);setRoundPreview(null)}} placeholder="사유 10자 이상"/></label>
+    </div>
+    {roundPreview&&<p style={{fontSize:13,marginTop:11,color:"#355c91"}}>예약 대상 {roundPreview.count}건 (상승 주문 {roundPreview.up}건 / 하락 주문 {roundPreview.down}건)</p>}
+    <div style={{display:"flex",gap:9,flexWrap:"wrap",marginTop:11}}><button type="button" disabled={saving} onClick={()=>void applyWholeRound(true)} style={button}>대상 건수 확인</button><button type="button" disabled={saving||!roundPreview} onClick={()=>void applyWholeRound(false)} style={{...button,background:"#b5233a",borderColor:"#b5233a",color:"#fff",opacity:!roundPreview?.7:1}}>회차 전체 예약</button></div>
+   </div>}
    {orderLoading?<p>거래를 불러오는 중입니다.</p>:!orders.length?<p>해당 회차의 거래가 없습니다.</p>:<div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",fontSize:13,minWidth:600}}>
     <thead><tr>{["회원","방향","거래금액","현재 판정","예약 보정","관리"].map(h=><th key={h} style={{textAlign:"left",color:"#61748d",padding:"10px 8px",borderBottom:"1px solid #e1e7f0"}}>{h}</th>)}</tr></thead>
     <tbody>{orders.map(o=><tr key={o.id} style={{borderBottom:"1px solid #edf1f6"}}><td style={{padding:"12px 8px"}}>{o.username}</td><td>{o.direction==="UP"?"상승":"하락"}</td><td>{currency(o.amount_krw)}</td><td>{o.result==="WIN"?"수익":o.result==="LOSS"?"손실":o.result||"진행 중"}</td><td>{o.active_override||"—"}</td><td><button type="button" onClick={()=>choose(o)} style={{...button,padding:"8px 12px",whiteSpace:"nowrap"}}>보정</button></td></tr>)}</tbody>
