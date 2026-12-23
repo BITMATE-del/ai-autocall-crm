@@ -76,6 +76,27 @@ const {Client}=require('pg'),{randomBytes,createHmac}=require('node:crypto');
     console.log('HFM02_CHECK',path,r.status,result)
    }catch{ console.log('HFM02_CHECK',path,'failed') }
   }));
+  // Read-only internal Nasdaq feed smoke check: server logs report actual Massive entitlement/contract/candles.
+  // No account mutation, no trade submission, no API keys or prices exposed in logs.
+  if(!admin&&process.env.MASSIVE_API_KEY){
+   const probe=async(path,params)=>{
+    const endpoint=new URL('https://api.massive.com'+path);
+    for(const [k,v] of Object.entries(params))endpoint.searchParams.set(k,String(v));
+    endpoint.searchParams.set('apiKey',process.env.MASSIVE_API_KEY);
+    const response=await fetch(endpoint,{headers:{Accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(9000)});
+    const payload=await response.json().catch(()=>null);
+    if(!response.ok||payload?.status!=='OK'||!Array.isArray(payload?.results))throw Error('HTTP_'+response.status);
+    return payload.results;
+   };
+   try{
+    const date=new Date(Date.now()-8*3600000).toISOString().slice(0,10);
+    const contracts=await probe('/futures/v1/contracts',{product_code:'NQ',date,active:'true',type:'single',limit:'100',sort:'ticker.asc'});
+    const live=contracts.filter(x=>/^NQ[FGHJKMNQUVXZ][0-9]{1,2}$/.test(String(x.ticker||''))&&Number(x.days_to_maturity)>=0&&Number.isFinite(Number(x.days_to_maturity))).sort((a,b)=>Number(a.days_to_maturity)-Number(b.days_to_maturity));
+    if(!live.length)throw Error('NO_ACTIVE_CONTRACT');
+    const bars=await probe('/futures/v1/aggs/'+live[0].ticker,{resolution:'1min',sort:'window_start.desc',limit:'5'});
+    console.log('MASSIVE_NASDAQ_READONLY_PROBE',JSON.stringify({contract:live[0].ticker,contractCount:live.length,candles:bars.length,ok:bars.length>0}));
+   }catch(err){console.warn('MASSIVE_NASDAQ_READONLY_PROBE_FAILED',String(err.message||err).slice(0,90))}
+  }
  },5000);
  if(process.env.KM_SERVICE_MODE==='admin'){
   setTimeout(()=>require('./hfm-telegram-bootstrap.cjs').run().catch(err=>console.error('HFM_TG_BOOTSTRAP_ERROR',String(err.code||err.message).slice(0,80))),6000).unref();
