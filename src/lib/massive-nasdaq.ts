@@ -65,6 +65,17 @@ export async function nasdaqLatestTrade(contract:string,cutoff?:number){
  if(latest.at>moment+1000||moment-latest.at>15000)throw Error("NASDAQ_QUOTE_STALE");
  return {price:latest.price,timestamp:latest.at,contract};
 }
+/** Percent change against the previous NQ futures daily session close, not a stock-index quote. */
+export async function nasdaqDailyChange(contract:string,currentPrice:number):Promise<{change:number;previousClose:number}|null>{
+ if(!isNasdaqContract(contract)||!Number.isFinite(currentPrice)||currentPrice<=0)return null;
+ const rows=await massive("/futures/v1/aggs/"+contract,{resolution:"1session",sort:"window_start.desc",limit:"5"});
+ const valid=rows.map(x=>({at:nanosecondsToMs(x.window_start),close:Number(x.close)}))
+  .filter(x=>Number.isFinite(x.at)&&Number.isFinite(x.close)&&x.close>0).sort((a,b)=>b.at-a.at);
+ if(valid.length<2||valid[0].at<=valid[1].at)return null;
+ const previousClose=valid[1].close;
+ const change=(currentPrice-previousClose)/previousClose*100;
+ return Number.isFinite(change)&&Math.abs(change)<100?{change,previousClose}:null;
+}
 export async function nasdaqEntryQuote(){
  if(process.env.KM_NASDAQ_CFD_TRADING_ENABLED!=="true"||process.env.MASSIVE_FUTURES_PAID!=="true")throw Error("NASDAQ_TRADING_DISABLED");
  const contract=await activeNasdaqContract();
