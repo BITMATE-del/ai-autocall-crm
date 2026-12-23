@@ -50,7 +50,7 @@ export async function POST(req:NextRequest){
    const rows=await c.query(`SELECT o.id,o.user_id,o.entry_price,o.direction,o.amount_krw,o.payout_krw,o.result
     FROM km_cfd_orders o WHERE (o.symbol=$1 OR ($1='NQ' AND o.symbol ~ '^NQ[FGHJKMNQUVXZ][0-9]{1,2}$'))
     AND o.duration_minutes=$2 AND o.expires_at=$3 AND o.status='SETTLED' ORDER BY o.id FOR UPDATE`,[symbol,duration,new Date(s.endsAt)]);
-   if(rows.rowCount>3000){await c.query("ROLLBACK");return reply("ROUND_TOO_LARGE",409)}
+   if(rows.rows.length>3000){await c.query("ROLLBACK");return reply("ROUND_TOO_LARGE",409)}
    let delta=0;
    const adjustments:{id:string;userId:string;delta:number;result:string;payout:number}[]=[];
    const byMember=new Map<string,number>();
@@ -71,7 +71,7 @@ export async function POST(req:NextRequest){
     if(!r.rowCount||Number(r.rows[0].balance)+change<0){await c.query("ROLLBACK");return reply("INSUFFICIENT_WALLET_BALANCE",409)}
     balances.set(member,Number(r.rows[0].balance)+change);
    }
-   if(dryRun){await c.query("ROLLBACK");return NextResponse.json({ok:true,matched:rows.rowCount,affected:adjustments.length,deltaKrw:delta,oldPrice:prev?.exit_price||null,newPrice:price,round:s.round},{headers:{"Cache-Control":"no-store"}})}
+   if(dryRun){await c.query("ROLLBACK");return NextResponse.json({ok:true,matched:rows.rows.length,affected:adjustments.length,deltaKrw:delta,oldPrice:prev?.exit_price||null,newPrice:price,round:s.round},{headers:{"Cache-Control":"no-store"}})}
    await c.query(`INSERT INTO km_cfd_round_price_corrections(symbol,duration_minutes,expires_at,exit_price,evidence_source,reason,updated_by)
      VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(symbol,duration_minutes,expires_at)
      DO UPDATE SET exit_price=EXCLUDED.exit_price,evidence_source=EXCLUDED.evidence_source,reason=EXCLUDED.reason,updated_by=EXCLUDED.updated_by,updated_at=NOW()`,
