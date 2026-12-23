@@ -3,7 +3,7 @@ import {request as httpsRequest} from "node:https";
 import {currentUser,isAdmin} from "@/lib/auth";
 export const dynamic="force-dynamic";
 
-const expectedWebhookUrl=()=> "https://admin.hfm-kr.com/api/telegram/webhook";
+const expectedWebhookUrl=()=> "https://admin.hfm-cfd.co.kr/api/telegram/webhook";
 
 type TelegramResult={ok:boolean;result?:Record<string,unknown>;description?:string;error_code?:number};
 async function telegramCall(method:"setWebhook"|"getWebhookInfo",token:string,payload?:Record<string,unknown>):Promise<TelegramResult>{
@@ -43,15 +43,17 @@ export async function POST(req:NextRequest){
  if(!origin||new URL(origin).host!==host)return NextResponse.json({error:"INVALID_ORIGIN"},{status:403});
  const token=process.env.HFM_TELEGRAM_BOT_TOKEN?.trim();
  const secret=process.env.HFM_TELEGRAM_WEBHOOK_SECRET?.trim();
- if(!token)return NextResponse.json({error:"BOT_TOKEN_MISSING",message:"Railway hfm-02-admin Variables에 HFM_TELEGRAM_BOT_TOKEN을 설정해 주세요."},{status:503});
- if(!secret)return NextResponse.json({error:"WEBHOOK_SECRET_MISSING",message:"Railway hfm-02-admin Variables에 HFM_TELEGRAM_WEBHOOK_SECRET을 설정해 주세요."},{status:503});
+ if(!token)return NextResponse.json({error:"BOT_TOKEN_MISSING",message:"Railway jay-sol-admin Variables에 HFM_TELEGRAM_BOT_TOKEN을 설정해 주세요."},{status:503});
+ if(!secret)return NextResponse.json({error:"WEBHOOK_SECRET_MISSING",message:"Railway jay-sol-admin Variables에 HFM_TELEGRAM_WEBHOOK_SECRET을 설정해 주세요."},{status:503});
  if(!/^[A-Za-z0-9_-]{16,256}$/.test(secret))return NextResponse.json({error:"INVALID_WEBHOOK_SECRET_FORMAT",message:"웹훅 인증키는 16~256자의 영문·숫자·밑줄·하이픈으로 설정해 주세요."},{status:503});
  if(!/^\d+:[a-zA-Z0-9_-]{20,}$/.test(token))return NextResponse.json({error:"INVALID_BOT_TOKEN_FORMAT",message:"BotFather에서 발급받은 봇 토큰 형식을 확인해 주세요."},{status:503});
  try{
   const target=expectedWebhookUrl();
   const result=await telegramCall("setWebhook",token,{url:target,secret_token:secret,drop_pending_updates:false});
   if(!result.ok)return NextResponse.json({error:"TELEGRAM_SETUP_FAILED",message:"Telegram 웹훅 등록 거절: "+String(result.description||"응답 확인 필요").slice(0,180),telegramCode:result.error_code||null},{status:502});
-  return NextResponse.json({ok:true,expectedUrl:target});
+  const info=await telegramCall("getWebhookInfo",token);
+  if(!info.ok||info.result?.url!==target)return NextResponse.json({error:"WEBHOOK_VERIFY_FAILED",message:"등록 요청 후 Telegram 웹훅 주소가 일치하지 않습니다."},{status:502});
+  return NextResponse.json({ok:true,expectedUrl:target,configuredUrl:target,pendingUpdates:info.result?.pending_update_count??null});
  }catch(e){return failure(e)}
 }
 export async function GET(){
