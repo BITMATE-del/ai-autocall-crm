@@ -130,3 +130,9 @@
 .ct .cfdNasdaqHistoryActions button{border:1px solid #d4dfef;border-radius:8px;background:#f6f9ff;color:#365b91;font-weight:700;font-size:12px;min-height:36px;padding:8px 15px;cursor:pointer}
 .ct .cfdNasdaqHistoryActions button:disabled{opacity:.6;cursor:wait}
 @media(max-width:600px){.ct .cfdNasdaqHistoryActions button{width:100%;min-height:42px}}
+
+/* Jump from order entry to the live CFD transactions list. */
+.ct #cfd-trade-records{scroll-margin-top:18px}
+.ct .cfdRecordJump{border:0;background:transparent;color:#3468ba;font-size:12px;font-weight:750;cursor:pointer;padding:6px 4px;border-radius:5px;text-decoration:underline;text-underline-offset:3px}
+.ct .cfdRecordJump:hover{color:#244f99;background:#eef4ff}
+.ct .cfdRecordJump:focus-visible{outline:2px solid #3468ba;outline-offset:2px}
