@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import {useEffect,useMemo,useState} from "react";
-type Round={symbol:string;round:number;roundId:string;startsAt:number;endsAt:number;orders:number;active:number;settled:number;amountKrw:string;incidentReason?:string|null};
+type Round={symbol:string;round:number;roundId:string;startsAt:number;endsAt:number;orders:number;active:number;settled:number;amountKrw:string;incidentReason?:string|null;overrideOutcome?:string;overrideReason?:string|null};
 type Order={id:string;user_id:string;username:string;symbol:string;direction:string;status:string;result:string|null;active_override:string|null;amount_krw:string;payout_krw:string|null;entry_price:string;exit_price:string|null;created_at:string;expires_at:string;correction:{status:string}|null};
 type Preview={newResult:string;oldPayoutKrw:number;newPayoutKrw:number;deltaKrw:number;source:string};
 const currentDate=(now=Date.now())=>new Date(now+9*3600000).toISOString().slice(0,10);
@@ -40,12 +40,12 @@ export default function CfdRoundCorrections(){
  }
  useEffect(()=>{const controller=new AbortController();setChosen(null);setOrders([]);setRoundPreview(null);void refreshRounds(controller.signal);return()=>controller.abort()},[date,duration,symbol]);
  async function showRound(round:Round){
-  setChosen(round);setSelected(null);setOrders([]);setRoundPreview(null);setPricePreview(null);setCorrectedPrice("");setEvidence("");setPriceReason("");setIncidentReason(round.incidentReason||"");setOrderLoading(true);setError("");
+  setChosen(round);setSelected(null);setOrders([]);setRoundPreview(null);setRoundDirection(round.overrideOutcome||"AUTO");setRoundReason(round.overrideReason||"");setPricePreview(null);setCorrectedPrice("");setEvidence("");setPriceReason("");setIncidentReason(round.incidentReason||"");setOrderLoading(true);setError("");
   try{
    const p=new URLSearchParams({date,duration:String(duration),symbol:round.symbol,round:String(round.round)});
    const r=await fetch("/api/admin/cfd-corrections/rounds?"+p,{cache:"no-store"});
    const j=await r.json();if(!r.ok)throw Error(j.error||"주문 조회 실패");
-   setOrders(j.orders||[]);
+   setOrders(j.orders||[]);if(j.roundOverride){setRoundDirection(j.roundOverride.outcome||"AUTO");setRoundReason(j.roundOverride.reason||"")}
    const check=await fetch("/api/admin/cfd-corrections/rounds/price?"+p,{cache:"no-store"});
    if(check.ok){const saved=await check.json();if(saved.record){setCorrectedPrice(String(saved.record.exit_price));setEvidence(String(saved.record.evidence_source||""));setPriceReason(String(saved.record.reason||""))}}
   }catch(e){setError(e instanceof Error?e.message:"주문 목록을 불러오지 못했습니다.")}
@@ -71,15 +71,14 @@ export default function CfdRoundCorrections(){
  }
  async function applyWholeRound(dryRun:boolean){
   if(!chosen||saving)return;
-  if(roundReason.trim().length<10){setError("회차 전체 예약 사유를 10자 이상 작성해 주세요.");return}
-  if(!dryRun&&!roundPreview){setError("회차 전체 적용 전에 대상 거래 건수를 미리 확인해 주세요.");return}
-  if(!dryRun&&!confirm(chosen.round+"회차 "+label(chosen.symbol)+"의 진행 중 거래 "+roundPreview?.count+"건에 "+(roundDirection==="UP"?"상승":roundDirection==="DOWN"?"하락":"자동")+" 방향 기준을 일괄 예약하시겠습니까? 거래별 원본 시장 판정과 예약 이력은 보존됩니다."))return;
+  if(roundReason.trim().length<5){setError("판정보정 사유를 5자 이상 작성해 주세요.");return}
+  if(!dryRun&&!confirm(chosen.round+"회차 "+label(chosen.symbol)+" 판정을 "+(roundDirection==="UP"?"상승":roundDirection==="DOWN"?"하락":roundDirection==="VOID"?"무효":"자동")+"으로 저장하시겠습니까? 이 회차에 거래가 없어도 판정값은 저장됩니다."))return;
   setSaving(true);setError("");
   try{
    const response=await fetch("/api/admin/cfd-corrections/rounds/apply",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({date,duration,round:chosen.round,symbol:chosen.symbol,direction:roundDirection,reason:roundReason.trim(),dryRun})});
    const data=await response.json();if(!response.ok)throw Error(data.error||"회차 예약 실패");
    if(dryRun){setRoundPreview({count:data.count,up:data.up,down:data.down})}
-   else{const session=chosen;setRoundPreview(null);await showRound(session);setNotice("회차 전체 예약 완료 · "+data.count+"건. 원본 거래 기록과 감사 내역을 유지합니다.");void refreshRounds()}
+   else{const session=chosen;setRoundPreview(null);await showRound({...session,overrideOutcome:roundDirection,overrideReason:roundReason});setNotice(session.round+"회차 판정보정 저장 완료 · 현재 거래 "+data.count+"건. 거래가 0건이어도 회차 판정은 유지됩니다.");void refreshRounds()}
   }catch(e){setError(e instanceof Error?e.message:"회차 예약 실패")}
   finally{setSaving(false)}
  }
@@ -112,7 +111,7 @@ export default function CfdRoundCorrections(){
  const button:React.CSSProperties={padding:"11px 16px",border:"1px solid #cbd6e5",borderRadius:9,background:"#fff",color:"#244063",fontWeight:750,cursor:"pointer"};
  return <main style={{maxWidth:1200,margin:"0 auto",padding:"clamp(12px,2vw,25px)",color:"#203552",background:"#f6f8fb",minHeight:"75vh",borderRadius:14}}>
   <header style={{display:"flex",gap:12,justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",marginBottom:20}}>
-   <div><h1 style={{fontSize:24,fontWeight:850}}>CFD 회차별 판정보정</h1><p style={{fontSize:13,color:"#63758f",marginTop:6}}>거래가 없어도 종목과 회차를 선택해 장애 검토 내역을 남길 수 있습니다. 실제 정산 수정은 기존 검증 절차를 따릅니다.</p></div>
+   <div><h1 style={{fontSize:24,fontWeight:850}}>CFD 회차별 판정보정</h1><p style={{fontSize:13,color:"#63758f",marginTop:6}}>종목·3분/5분·회차를 선택해 판정을 직접 저장합니다. 회원 거래가 0건이어도 해당 회차 판정값을 설정할 수 있습니다.</p></div>
    <Link href="/admin/cfd-corrections" style={{...button,textDecoration:"none"}}>기존 상세 관리</Link>
   </header>
   <section style={{background:"#fff",padding:17,borderRadius:13,border:"1px solid #e1e7f0",marginBottom:17}}>
@@ -131,7 +130,7 @@ export default function CfdRoundCorrections(){
    {filtered.length===0&&!loading?<p style={{fontSize:13,color:"#76869c",padding:"18px 0"}}>회차 목록을 불러오지 못했습니다. 새로고침을 눌러주세요.</p>:<div style={{maxHeight:380,overflowY:"auto",display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(240px,1fr))",gap:9}}>
     {filtered.map(x=><button key={x.roundId+":"+x.symbol} type="button" onClick={()=>void showRound(x)} style={{textAlign:"left",padding:13,borderRadius:9,border:"1px solid "+(chosen?.roundId===x.roundId&&chosen?.symbol===x.symbol?"#315dbc":"#e1e7f0"),background:chosen?.roundId===x.roundId&&chosen?.symbol===x.symbol?"#eef4ff":"#fff",cursor:"pointer",color:"#203552"}}>
      <strong style={{fontSize:15}}>{x.round}회차 · {label(x.symbol)}</strong><div style={{color:"#7888a0",fontSize:12,marginTop:5}}>{time(x.startsAt)} ~ {time(x.endsAt)} (KST)</div>
-     <div style={{fontSize:12,marginTop:6}}>거래 {x.orders}건 · 진행 {x.active}건 · 완료 {x.settled}건{x.incidentReason?" · 장애 검토 기록 있음":""}</div>
+     <div style={{fontSize:12,marginTop:6}}>거래 {x.orders}건 · 진행 {x.active}건 · 완료 {x.settled}건{x.overrideOutcome&&x.overrideOutcome!=="AUTO"?" · 판정 "+(x.overrideOutcome==="UP"?"상승":x.overrideOutcome==="DOWN"?"하락":"무효"):""}</div>
     </button>)}
    </div>}
   </section>
@@ -155,16 +154,16 @@ export default function CfdRoundCorrections(){
     <label style={{fontSize:12,fontWeight:750}}>장애·오류 내용<textarea rows={2} value={incidentReason} onChange={e=>setIncidentReason(e.target.value)} maxLength={2000} placeholder="발생한 시세·결과 처리 오류를 10자 이상 기록" style={{...inputStyle,marginTop:6}}/></label>
     <button type="button" disabled={incidentSaving} onClick={()=>void recordIncident()} style={{padding:"10px 16px",background:"#294e88",border:0,color:"#fff",fontWeight:700,borderRadius:8,marginTop:10}}>{incidentSaving?"저장 중":"오류 회차 기록 저장"}</button>
    </div>
-   {orders.some(o=>o.status==="ACTIVE")&&<div style={{border:"1px solid #d7e1ef",background:"#f9fbff",borderRadius:11,padding:15,marginBottom:16}}>
-    <h3 style={{fontWeight:800,fontSize:15,marginBottom:7}}>이 회차 전체 판정보정 예약</h3>
-    <p style={{fontSize:12,color:"#63758f",marginBottom:12}}>진행 중인 주문에만 적용됩니다. 상승을 선택하면 상승 주문은 수익, 하락 주문은 손실로 예약되며 반대 선택 시 결과도 반대입니다. 정산 완료 거래는 아래에서 개별 검토하세요.</p>
+   <div style={{border:"2px solid #315dbc",background:"#f4f8ff",borderRadius:12,padding:16,marginBottom:16}}>
+    <h3 style={{fontWeight:850,fontSize:17,marginBottom:7}}>회차 판정보정</h3>
+    <p style={{fontSize:12,color:"#63758f",marginBottom:12}}>이 회차 자체의 결과를 저장합니다. 거래가 없어도 저장되며, 해당 회차 정산 시 모든 주문에 같은 회차 판정이 적용됩니다. 개별 판정보정은 예외 처리용으로 그대로 유지됩니다.</p>
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:10}}>
-     <label style={{fontSize:12,fontWeight:750}}>회차 방향<select value={roundDirection} style={{...inputStyle,marginTop:6}} onChange={e=>{setRoundDirection(e.target.value);setRoundPreview(null)}}><option value="AUTO">자동 시장 판정으로 복원</option><option value="UP">상승</option><option value="DOWN">하락</option></select></label>
-     <label style={{fontSize:12,fontWeight:750}}>판정 사유<input style={{...inputStyle,marginTop:6}} value={roundReason} maxLength={2000} onChange={e=>{setRoundReason(e.target.value);setRoundPreview(null)}} placeholder="사유 10자 이상"/></label>
+     <label style={{fontSize:12,fontWeight:750}}>회차 판정<select value={roundDirection} style={{...inputStyle,marginTop:6}} onChange={e=>{setRoundDirection(e.target.value);setRoundPreview(null)}}><option value="AUTO">자동 판정</option><option value="UP">상승</option><option value="DOWN">하락</option><option value="VOID">무효</option></select></label>
+     <label style={{fontSize:12,fontWeight:750}}>판정보정 사유<input style={{...inputStyle,marginTop:6}} value={roundReason} maxLength={2000} onChange={e=>{setRoundReason(e.target.value);setRoundPreview(null)}} placeholder="사유 5자 이상"/></label>
     </div>
-    {roundPreview&&<p style={{fontSize:13,marginTop:11,color:"#355c91"}}>예약 대상 {roundPreview.count}건 (상승 주문 {roundPreview.up}건 / 하락 주문 {roundPreview.down}건)</p>}
-    <div style={{display:"flex",gap:9,flexWrap:"wrap",marginTop:11}}><button type="button" disabled={saving} onClick={()=>void applyWholeRound(true)} style={button}>대상 건수 확인</button><button type="button" disabled={saving||!roundPreview} onClick={()=>void applyWholeRound(false)} style={{...button,background:"#b5233a",borderColor:"#b5233a",color:"#fff",opacity:!roundPreview?.7:1}}>회차 전체 예약</button></div>
-   </div>}
+    {roundPreview&&<p style={{fontSize:13,marginTop:11,color:"#355c91"}}>현재 이 회차 거래 {roundPreview.count}건 · 상승 주문 {roundPreview.up}건 · 하락 주문 {roundPreview.down}건</p>}
+    <div style={{display:"flex",gap:9,flexWrap:"wrap",marginTop:11}}><button type="button" disabled={saving} onClick={()=>void applyWholeRound(true)} style={button}>현재 거래 건수 확인</button><button type="button" disabled={saving} onClick={()=>void applyWholeRound(false)} style={{...button,background:"#315dbc",borderColor:"#315dbc",color:"#fff"}}>{saving?"저장 중":"회차 판정보정 저장"}</button></div>
+   </div>
    {orderLoading?<p>거래를 불러오는 중입니다.</p>:!orders.length?<p>해당 회차의 거래가 없습니다.</p>:<div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",fontSize:13,minWidth:600}}>
     <thead><tr>{["회원","방향","거래금액","현재 판정","예약 보정","관리"].map(h=><th key={h} style={{textAlign:"left",color:"#61748d",padding:"10px 8px",borderBottom:"1px solid #e1e7f0"}}>{h}</th>)}</tr></thead>
     <tbody>{orders.map(o=><tr key={o.id} style={{borderBottom:"1px solid #edf1f6"}}><td style={{padding:"12px 8px"}}>{o.username}</td><td>{o.direction==="UP"?"상승":"하락"}</td><td>{currency(o.amount_krw)}</td><td>{o.result==="WIN"?"수익":o.result==="LOSS"?"손실":o.result||"진행 중"}</td><td>{o.active_override||"—"}</td><td><button type="button" onClick={()=>choose(o)} style={{...button,padding:"8px 12px",whiteSpace:"nowrap"}}>보정</button></td></tr>)}</tbody>
