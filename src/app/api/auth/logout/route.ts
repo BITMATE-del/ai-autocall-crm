@@ -2,9 +2,19 @@ import {NextRequest,NextResponse} from "next/server";
 import {logout} from "@/lib/auth";
 export async function POST(req:NextRequest){
  const origin=req.headers.get("origin");
- const host=(req.headers.get("x-forwarded-host")||req.headers.get("host")||req.nextUrl.host).split(",")[0].trim().toLowerCase();
+ // Railway can expose an internal host in NextRequest while the browser uses the custom domain.
+ const trustedHosts=new Set(["hfm-cfd.co.kr","jay-sol-web-production.up.railway.app"]);
+ for(const header of ["host","x-forwarded-host"]){
+  const value=req.headers.get(header)?.split(",")[0].trim().toLowerCase();
+  if(value)trustedHosts.add(value);
+ }
+ trustedHosts.add(req.nextUrl.host.toLowerCase());
  try{
-  if(origin&&new URL(origin).host.toLowerCase()!==host)return NextResponse.json({error:"INVALID_ORIGIN"},{status:403,headers:{"Cache-Control":"no-store"}});
+  if(origin){
+   const parsed=new URL(origin);
+   if(parsed.protocol!=="https:"&&!["localhost","127.0.0.1"].includes(parsed.hostname))throw Error("INVALID_ORIGIN");
+   if(!trustedHosts.has(parsed.host.toLowerCase()))throw Error("INVALID_ORIGIN");
+  }
  }catch{return NextResponse.json({error:"INVALID_ORIGIN"},{status:403,headers:{"Cache-Control":"no-store"}})}
  await logout();
  const response=NextResponse.json({ok:true},{headers:{"Cache-Control":"no-store"}});
