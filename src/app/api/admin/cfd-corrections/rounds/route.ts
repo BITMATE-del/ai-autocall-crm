@@ -60,13 +60,7 @@ export async function GET(req:NextRequest){
     (SELECT json_build_object('id',c.id,'status',c.status,'requested_result',c.requested_result)
      FROM km_cfd_correction_requests c WHERE c.order_id=o.id ORDER BY c.created_at DESC LIMIT 1) AS correction
     FROM km_cfd_orders o JOIN km_users u ON u.id=o.user_id
-    WHERE o.duration_minutes=$1 AND o.expires_at=$2 AND ($3='ALL' OR o.symbol=$3 OR ($3='NQ' AND o.symbol ~ '^NQ[FGHJKMNQUVXZ][0-9]{1,2}
-    ORDER BY o.created_at DESC LIMIT 1000`,
-    [duration,new Date(endMs),symbol]);
-  return NextResponse.json({orders:q.rows,round:getCfdRound(endMs-1,duration as RoundDuration)},{headers:{"Cache-Control":"private, no-store"}});
- }catch(e){console.error("CFD_ROUND_CORRECTION_LOOKUP_FAILED",e instanceof Error?e.message:"UNKNOWN");return NextResponse.json({error:"ROUND_LOOKUP_UNAVAILABLE"},{status:503})}
-}
-))
+    WHERE o.duration_minutes=$1 AND o.expires_at=$2 AND ($3='ALL' OR o.symbol=$3 OR ($3='NQ' AND o.symbol LIKE 'NQ%'))
     ORDER BY o.created_at DESC LIMIT 1000`,
     [duration,new Date(endMs),symbol]);
   return NextResponse.json({orders:q.rows,round:getCfdRound(endMs-1,duration as RoundDuration)},{headers:{"Cache-Control":"private, no-store"}});
