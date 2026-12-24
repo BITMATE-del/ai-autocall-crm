@@ -1,6 +1,6 @@
 'use strict';
 const {request}=require('node:https');
-const TARGET='https://admin.hfm-cfd.co.kr/api/telegram/webhook';
+const TARGET='https://ops-v7n4q9x2.hfm-cfd.co.kr/api/telegram/webhook';
 const API_HOST='api.telegram.org';
 async function telegramCall(token,method,payload){
  const body=payload?JSON.stringify(payload):'';
