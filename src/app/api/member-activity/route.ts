@@ -1,3 +1,4 @@
+import {requestClientIp} from "@/lib/request-ip";
 import {NextResponse} from "next/server";
 import {currentUser,database,isAdmin} from "@/lib/auth";
 import {recordMemberActivity} from "@/lib/member-activity";
@@ -11,6 +12,6 @@ export async function POST(req:Request){
  const path=String(body?.page||"");
  const allowed=new Set(["/","/cfd","/assets","/support","/auth"]);
  if(!allowed.has(path))return NextResponse.json({error:"INVALID_PAGE"},{status:400});
- try{await recordMemberActivity(u.id,path);return NextResponse.json({ok:true},{headers:{"Cache-Control":"no-store"}})}
+ try{await recordMemberActivity(u.id,path,requestClientIp(req));return NextResponse.json({ok:true},{headers:{"Cache-Control":"no-store"}})}
  catch(e){console.error("MEMBER_ACTIVITY_WRITE_FAILED",e instanceof Error?e.message:"ERROR");return NextResponse.json({error:"UNAVAILABLE"},{status:503})}
 }
