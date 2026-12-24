@@ -12,11 +12,10 @@ if(process.env.KM_SERVICE_MODE==="admin")return NextResponse.json({ok:true,skipp
 if(!authorized(req.headers.get("authorization")))return NextResponse.json({error:"FORBIDDEN"},{status:403});
 if(process.env.KM_CFD_SETTLEMENT_WORKER_ENABLED!=="true")return NextResponse.json({error:"WORKER_DISABLED"},{status:503});
 let settled=0,skipped=0,failed=0;
-await ensureCFDActiveOverrides();
 try{
+await Promise.all([ensureCFDActiveOverrides(),ensureCFDRoundPriceCorrections()]);
 const r=await database().query("SELECT id,user_id,symbol,direction,duration_minutes,amount_krw,entry_price,exit_price,result,payout_krw,status,created_at,expires_at FROM km_cfd_orders WHERE status='ACTIVE' AND expires_at<=NOW()-INTERVAL '5 seconds' ORDER BY expires_at,id LIMIT 16");
-for(const o of r.rows){try{
- await ensureCFDRoundPriceCorrections();
+const processOrder=async(o:(typeof r.rows)[number])=>{try{
  const corrected=await correctedRoundPrice(database(),o.symbol,Number(o.duration_minutes),new Date(o.expires_at));
  const valid=corrected?(()=>{
   const stake=Number(o.amount_krw),entry=Number(o.entry_price),delta=Math.sign(corrected.price-entry)*(o.direction==="UP"?1:-1);
@@ -38,7 +37,9 @@ if(decision.applied!=="AUTO"){
  await c.query("INSERT INTO km_krw_ledger(id,user_id,order_id,kind,delta_krw) VALUES($1,$2,$3,'CFD_PAYOUT',$4)",[randomUUID(),claim.user_id,claim.id,decision.payout])}
  await c.query("COMMIT");settled++}
  catch(e){await c.query("ROLLBACK");throw e}finally{c.release()}
-}catch(e){failed++;console.error("CFD_CRON_SETTLEMENT_RETRY",{orderId:o.id,error:e instanceof Error?e.message:String(e)})}}
+}catch(e){failed++;console.error("CFD_CRON_SETTLEMENT_RETRY",{orderId:o.id,error:e instanceof Error?e.message:String(e)})}};
+// Slow upstream candles must not block unrelated expired orders. Keep concurrency bounded.
+for(let i=0;i<r.rows.length;i+=4)await Promise.all(r.rows.slice(i,i+4).map(processOrder));
 const pending=await database().query("SELECT count(*)::int AS remaining,COALESCE(floor(extract(epoch from (NOW()-MIN(expires_at)))),0)::int AS oldest_delay_seconds FROM km_cfd_orders WHERE status='ACTIVE' AND expires_at<=NOW()-INTERVAL '5 seconds'");
 return NextResponse.json({ok:true,settled,skipped,failed,remaining:pending.rows[0]?.remaining||0,oldestDelaySeconds:pending.rows[0]?.oldest_delay_seconds||0},{headers:{"Cache-Control":"no-store"}})
 }catch(e){console.error("CFD_CRON_UNAVAILABLE",e);return NextResponse.json({error:"SETTLEMENT_WORKER_UNAVAILABLE"},{status:503})}}
