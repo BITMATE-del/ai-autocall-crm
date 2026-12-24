@@ -1,7 +1,7 @@
 "use client";
 import {useCallback,useEffect,useState} from "react";
 type Application={user_id:string;username:string;legal_name:string|null;status:string;created_at:string;decided_at:string|null;organization_name:string|null;decided_by_username:string|null;decision_note:string|null};
-type ApplicationDetail={user_id:string;username:string;status:string;created_at:string;legal_name:string;birth_date:string;phone:string;referral:string|null;bank:string;account:string;securitiesAccount:string|null;securitiesBroker:string|null;account_holder:string;bank_verified:boolean;organization_name:string|null;agent_username:string|null;sub_hq_name:string|null};
+type ApplicationDetail={user_id:string;username:string;status:string;created_at:string;legal_name:string;birth_date:string;phone:string;referral:string|null;bank:string;account:string;securitiesAccount:string|null;securitiesBroker:string|null;account_holder:string;bank_verified:boolean;organization_name:string|null;agent_username:string|null;sub_hq_name:string|null;signup_ip:string|null;recent_ip:string|null;last_seen_at:string|null};
 const date=(s:string|null)=>s?new Date(s).toLocaleString("ko-KR",{timeZone:"Asia/Seoul"}):"—";
 const labels:Record<string,string>={PENDING:"승인 대기",APPROVED:"승인 완료",REJECTED:"가입 거절"};
 export default function SignupApprovals({scope}:{scope:"admin"|"partner"}){
@@ -57,7 +57,7 @@ export default function SignupApprovals({scope}:{scope:"admin"|"partner"}){
       ["전화번호",detail.phone],["추천코드",detail.referral||"없음"],
       ["은행",detail.bank||detail.securitiesBroker||"미입력"],["계좌번호",detail.account||detail.securitiesAccount||"미입력"],
       ["소속 조직",detail.organization_name||"본사 직속"],["담당 영업자",detail.agent_username||"없음"],["부본사",detail.sub_hq_name||"없음"],
-      ["가입 신청 일시",date(detail.created_at)],["신청 상태",labels[detail.status]||detail.status]
+      ["가입 신청 일시",date(detail.created_at)],["신청 IP",detail.signup_ip||"기록 없음"],["최근 접속 IP",detail.recent_ip||"기록 없음"],["최근 접속 일시",date(detail.last_seen_at)],["신청 상태",labels[detail.status]||detail.status]
     ] as [string,string|null][]).map(([label,value])=><div key={label} style={{minWidth:0,borderBottom:"1px solid #edf1f6",paddingBottom:10}}>
        <div style={{fontSize:12,color:"#64748b",marginBottom:6}}>{label}</div><div style={{fontSize:14,fontWeight:650,wordBreak:"break-word"}}>{value||"—"}</div>
     </div>)}
