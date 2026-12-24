@@ -10,8 +10,9 @@ export async function POST(req:Request){
  const body=await req.json().catch(()=>null);if(!body)return fail("INVALID_JSON",400);
  const isHq=a.role==="ADMIN";
  const targetOrg=String(body.organizationId||""),targetAgent=String(body.agentId||"");
+ const hqOwnCode=isHq&&body.target==="HQ";
  if(!isHq&&(body.organizationId||body.agentId))return fail("SELF_ISSUE_ONLY",403);
- if(isHq&&(!/^[0-9a-f-]{36}$/i.test(targetOrg)||!/^[0-9a-f-]{36}$/i.test(targetAgent)))return fail("INVALID_TARGET",400);
+ if(isHq&&!hqOwnCode&&(!/^[0-9a-f-]{36}$/i.test(targetOrg)||!/^[0-9a-f-]{36}$/i.test(targetAgent)))return fail("INVALID_TARGET",400);
  let code=String(body.code||"").trim().toUpperCase();
  if(isHq){if(code)return fail("CODE_AUTO_GENERATED",400)}
  else if(!/^[A-Z0-9_-]{4,24}$/.test(code))return fail("INVALID_REFERRAL_CODE",400);
@@ -19,7 +20,12 @@ export async function POST(req:Request){
  try{
   await c.query("BEGIN");
   let orgId=a.org,agentId=u.id;
-  if(isHq){
+  if(isHq&&hqOwnCode){
+   const root="00000000-0000-4000-8000-000000000001";
+   const hq=(await c.query("SELECT id FROM km_organizations WHERE id=$1 AND type='HQ' AND status='ACTIVE' FOR SHARE",[root])).rows[0];
+   if(!hq){await c.query("ROLLBACK");return fail("HQ_ORGANIZATION_UNAVAILABLE",409)}
+   orgId=hq.id;agentId=u.id;
+  }else if(isHq){
    const target=(await c.query(`SELECT o.id,m.user_id FROM km_organizations o JOIN km_organization_members m ON m.organization_id=o.id
     WHERE o.id=$1 AND m.user_id=$2 AND o.type='AGENT' AND o.status='ACTIVE' AND m.role='AGENT' AND m.status='ACTIVE'
     FOR SHARE OF o,m`,[targetOrg,targetAgent])).rows[0];
@@ -44,7 +50,7 @@ export async function POST(req:Request){
    if(duplicate){await c.query("ROLLBACK");return fail("CODE_ALREADY_EXISTS",409)}
    await c.query("INSERT INTO km_referral_codes(code,agent_id,organization_id) VALUES($1,$2,$3)",[code,agentId,orgId]);
   }
-  await c.query("INSERT INTO km_management_audit_logs(actor_id,target_id,action,after_data) VALUES($1,$2,'REFERRAL_ISSUED',$3::jsonb)",[u.id,orgId,JSON.stringify({code,organizationId:orgId,agentId,issuedByHq:isHq})]);
+  await c.query("INSERT INTO km_management_audit_logs(actor_id,target_id,action,after_data) VALUES($1,$2,'REFERRAL_ISSUED',$3::jsonb)",[u.id,orgId,JSON.stringify({code,organizationId:orgId,agentId,issuedByHq:isHq,hqDirect:hqOwnCode})]);
   await c.query("COMMIT");return NextResponse.json({code},{status:201});
  }catch(e){
   await c.query("ROLLBACK").catch(()=>{});
