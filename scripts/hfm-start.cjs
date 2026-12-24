@@ -113,7 +113,7 @@ const {Client}=require('pg'),{randomBytes,createHmac}=require('node:crypto');
       headers:{authorization:'Bearer '+secret},cache:'no-store',signal:AbortSignal.timeout(45000)});
      const data=await res.json().catch(()=>({}));
      if(!res.ok)console.error('CFD_SETTLEMENT_WORKER_HTTP',res.status);
-     else if(data.settled||data.failed||data.remaining||++ticks%15===0)
+     else if(data.settled||data.failed||data.remaining||++ticks===1||ticks%15===0)
       console.log('CFD_SETTLEMENT_WORKER_CYCLE',JSON.stringify({settled:data.settled||0,failed:data.failed||0,remaining:data.remaining||0,oldestDelaySeconds:data.oldestDelaySeconds||0}));
     }catch(err){console.error('CFD_SETTLEMENT_WORKER_REQUEST_FAILED',String(err.code||err.message||'ERROR').slice(0,90))}
     finally{running=false}
