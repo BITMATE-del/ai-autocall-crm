@@ -86,7 +86,7 @@ export default function CfdHistoryChart({symbol}:{symbol:string}){
  },[symbol,interval]);
  return <div className="cfdHistoricalChart">
   <div className="cfdChartControls" role="group" aria-label="차트 봉 간격">{timeframes.map(([id,label])=><button type="button" key={id} className={interval===id?"selected":""} onClick={()=>setIntervalValue(id)}>{label}</button>)}</div>
-  <div ref={holder} className="cfdCandleCanvas" style={{height:400,width:"100%",minWidth:0}}/>
+  <div ref={holder} className="cfdCandleCanvas" style={{width:"100%",minWidth:0}}/>
   {symbol==="NQ"&&<div className="cfdNasdaqHistoryActions">{moreHistory&&<button type="button" disabled={loadingHistory} onClick={()=>void olderRef.current?.()}>{loadingHistory?"과거봉 불러오는 중":"이전 과거봉 더 보기"}</button>}{nasdaqStatus&&<p className="cfdNasdaqChartPending" role="status">{nasdaqStatus}</p>}</div>}
  </div>;
 }
