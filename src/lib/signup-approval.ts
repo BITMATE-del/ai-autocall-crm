@@ -12,6 +12,7 @@ export async function ensureSignupApprovalSchema(){
    decided_by UUID REFERENCES km_users(id),
    decision_note TEXT
   )`);
+  await database().query("ALTER TABLE km_signup_approvals ADD COLUMN IF NOT EXISTS signup_ip TEXT");
   await database().query("CREATE INDEX IF NOT EXISTS km_signup_approvals_pending ON km_signup_approvals(status,created_at DESC)");
   await database().query(`CREATE TABLE IF NOT EXISTS km_signup_approval_audit(
    id UUID PRIMARY KEY, user_id UUID NOT NULL REFERENCES km_users(id),
