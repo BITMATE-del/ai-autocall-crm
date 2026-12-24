@@ -63,7 +63,7 @@ export async function GET(req:Request){
   const rounds=ends.map(end=>{
    const o=overrides.get(end),value=o||market.get(end)||null;
    const info=getCfdRound(end-1,period);
-   return {id:info.roundId,day:info.day,round:info.round,endsAt:end,outcome:value,corrected:Boolean(o),status:value?"FINAL":"PENDING"};
+   return {id:info.roundId,day:info.day,round:info.round,endsAt:end,outcome:value,status:value?"FINAL":"PENDING"};
   });
   return NextResponse.json({symbol,duration:period,rounds},{headers:{"Cache-Control":"no-store"}});
  }catch(e){
