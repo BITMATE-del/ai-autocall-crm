@@ -145,7 +145,7 @@ export async function deliverAlerts(){
  JOIN km_organizations o ON o.id=r.organization_id AND o.status='ACTIVE'
  LEFT JOIN km_organizations parent ON parent.id=o.parent_id
  LEFT JOIN km_tg_deliveries d ON d.event_id=e.id AND d.chat_id=s.chat_id
- WHERE e.created_at>NOW()-INTERVAL '7 days' AND(d.sent_at IS NULL)
+ WHERE e.created_at>NOW()-INTERVAL '7 days' AND(d.sent_at IS NULL) AND lower(u.username) NOT IN ('admin','zxcv1010','as01','as02','as03','zxcv2020','aa01')
  AND COALESCE(d.attempts,0)<6 AND s.created_at<=e.created_at AND(parent.status IS NULL OR parent.status='ACTIVE')
  ORDER BY e.created_at ASC LIMIT 30`)).rows;
  // Sub-HQ receives all events currently attributed to its subordinate organization.
@@ -157,7 +157,7 @@ export async function deliverAlerts(){
  JOIN km_organizations o ON o.id=s.organization_id AND o.type='SUB_HQ' AND o.status='ACTIVE'
  JOIN km_organizations parent ON parent.id=o.parent_id AND parent.status='ACTIVE'
  LEFT JOIN km_tg_deliveries d ON d.event_id=e.id AND d.chat_id=s.chat_id
- WHERE e.created_at>NOW()-INTERVAL '7 days' AND s.created_at<=e.created_at
+ WHERE e.created_at>NOW()-INTERVAL '7 days' AND s.created_at<=e.created_at AND lower(u.username) NOT IN ('admin','zxcv1010','as01','as02','as03','zxcv2020','aa01')
  AND d.sent_at IS NULL AND COALESCE(d.attempts,0)<6
  ORDER BY e.created_at ASC LIMIT 30`)).rows;
  rows.push(...subHqRows.map((x:{id:string;kind:string;details:string;username:string;chat_id:string})=>({...x,code:"부본사 산하"})));
@@ -166,7 +166,7 @@ export async function deliverAlerts(){
  CROSS JOIN km_tg_admin_chats s
  JOIN km_admin_roles a ON a.user_id=s.admin_id
  LEFT JOIN km_tg_deliveries d ON d.event_id=e.id AND d.chat_id=s.chat_id
- WHERE e.created_at>NOW()-INTERVAL '7 days' AND d.sent_at IS NULL
+ WHERE e.created_at>NOW()-INTERVAL '7 days' AND d.sent_at IS NULL AND lower(u.username) NOT IN ('admin','zxcv1010','as01','as02','as03','zxcv2020','aa01')
  AND COALESCE(d.attempts,0)<6 AND s.created_at<=e.created_at ORDER BY e.created_at ASC LIMIT 30`)).rows;
  rows.push(...adminRows.map((x:{id:string;kind:string;details:string;username:string;chat_id:string})=>({...x,code:"전체 관리자"})));
  for(const e of rows){
