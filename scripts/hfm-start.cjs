@@ -55,26 +55,6 @@ const {Client}=require('pg'),{randomBytes,createHmac}=require('node:crypto');
  ]);
  console.log('HFM02_UNLISTED_CATALOG_READY',snapshot.items.length,imported.rowCount);
 
- // One-time evidence-backed recovery of a historical signup address from Railway ingress.
- // Only applies to an exact user/time match when the original DB field is still empty.
- // The IP is supplied through the admin service variable, never stored in repository code or logs.
- if(process.env.KM_SERVICE_MODE==='admin'&&process.env.HFM_SIGNUP_IP_RECOVERY){
-  try{
-   const {isIP}=require('node:net');
-   const recovery=JSON.parse(process.env.HFM_SIGNUP_IP_RECOVERY);
-   const ip=String(recovery.ip||''),username=String(recovery.username||''),when=new Date(recovery.createdAt);
-   if(!isIP(ip)||!/^[a-z0-9_]{4,20}$/i.test(username)||!Number.isFinite(when.getTime()))throw Error('INVALID_RECOVERY_PARAMETERS');
-   const exists=await c.query("SELECT to_regclass('public.km_signup_approvals') IS NOT NULL AS table_exists,EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='km_signup_approvals' AND column_name='signup_ip') AS column_exists");
-   if(exists.rows[0]?.table_exists&&exists.rows[0]?.column_exists){
-    const repaired=await c.query(`UPDATE km_signup_approvals a SET signup_ip=$1
-      FROM km_users u WHERE a.user_id=u.id AND lower(u.username)=lower($2)
-      AND a.signup_ip IS NULL
-      AND a.created_at BETWEEN $3::timestamptz-INTERVAL '2 minutes' AND $3::timestamptz+INTERVAL '2 minutes'
-      RETURNING a.user_id`,[ip,username,when.toISOString()]);
-    console.log('SIGNUP_IP_HISTORICAL_RECOVERY_MATCHES',repaired.rowCount);
-   }else console.warn('SIGNUP_IP_HISTORICAL_RECOVERY_SCHEMA_MISSING');
-  }catch(e){console.error('SIGNUP_IP_HISTORICAL_RECOVERY_SKIPPED',String(e.message||'ERROR').slice(0,80))}
- }
  console.log('HFM02_CORE_SCHEMA_READY',19);
  await c.query('COMMIT');await c.end();
  const derive=(purpose)=>createHmac('sha256',url).update('hfm02/'+purpose).digest('hex');
