@@ -14,7 +14,7 @@ export async function POST(req:Request){
  if(!isHq&&(body.organizationId||body.agentId))return fail("SELF_ISSUE_ONLY",403);
  if(isHq&&!hqOwnCode&&(!/^[0-9a-f-]{36}$/i.test(targetOrg)||!/^[0-9a-f-]{36}$/i.test(targetAgent)))return fail("INVALID_TARGET",400);
  let code=String(body.code||"").trim().toUpperCase();
- if(isHq){if(code)return fail("CODE_AUTO_GENERATED",400)}
+ if(isHq){if(code&&!/^[A-Z0-9_-]{4,24}$/.test(code))return fail("INVALID_REFERRAL_CODE",400)}
  else if(!/^[A-Z0-9_-]{4,24}$/.test(code))return fail("INVALID_REFERRAL_CODE",400);
  const c=await database().connect();
  try{
@@ -38,13 +38,19 @@ export async function POST(req:Request){
    if(!member){await c.query("ROLLBACK");return fail("ORG_MEMBERSHIP_REQUIRED",403)}
   }
   if(isHq){
-   let issued=false;
-   for(let attempt=0;attempt<8;attempt++){
-    const candidate="MT"+randomBytes(5).toString("hex").toUpperCase();
-    const inserted=await c.query("INSERT INTO km_referral_codes(code,agent_id,organization_id) VALUES($1,$2,$3) ON CONFLICT(code) DO NOTHING RETURNING code",[candidate,agentId,orgId]);
-    if(inserted.rowCount){code=candidate;issued=true;break}
+   if(code){
+    const duplicate=await c.query("SELECT 1 FROM km_referral_codes WHERE upper(code)=$1 LIMIT 1",[code]);
+    if(duplicate.rowCount){await c.query("ROLLBACK");return fail("CODE_ALREADY_EXISTS",409)}
+    await c.query("INSERT INTO km_referral_codes(code,agent_id,organization_id) VALUES($1,$2,$3)",[code,agentId,orgId]);
+   }else{
+    let issued=false;
+    for(let attempt=0;attempt<8;attempt++){
+     const candidate="MT"+randomBytes(5).toString("hex").toUpperCase();
+     const inserted=await c.query("INSERT INTO km_referral_codes(code,agent_id,organization_id) VALUES($1,$2,$3) ON CONFLICT(code) DO NOTHING RETURNING code",[candidate,agentId,orgId]);
+     if(inserted.rowCount){code=candidate;issued=true;break}
+    }
+    if(!issued)throw Error("REFERRAL_CODE_GENERATION_FAILED");
    }
-   if(!issued)throw Error("REFERRAL_CODE_GENERATION_FAILED");
   }else{
    const duplicate=(await c.query("SELECT 1 FROM km_referral_codes WHERE upper(code)=$1 LIMIT 1",[code])).rowCount;
    if(duplicate){await c.query("ROLLBACK");return fail("CODE_ALREADY_EXISTS",409)}
