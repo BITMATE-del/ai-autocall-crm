@@ -36,6 +36,13 @@ export default function Page(){
   {webhook&&<p>웹훅: {webhook.configuredUrl===webhook.expectedUrl?"정상":"설정 불일치"} · 대기 업데이트: {webhook.pendingUpdates??"확인 불가"}{webhook.lastErrorMessage?" · 최근 오류: "+webhook.lastErrorMessage:""}</p>}
   {status&&<p role="status">{status}</p>}
  </section>
+ <section style={{background:"#fff",padding:20,borderRadius:12,marginBottom:14,maxWidth:730}}>
+  <h2 style={{fontSize:17,fontWeight:800,marginBottom:12}}>텔레그램 그룹 알림 연결</h2>
+  <p style={{lineHeight:1.7,fontSize:13}}>1. 그룹에 <a href="https://t.me/tolsol2302491_bot" target="_blank" rel="noopener noreferrer">@tolsol2302491_bot</a>을 초대합니다.</p>
+  <p style={{lineHeight:1.7,fontSize:13}}>2. 아래의 <strong>일회용 봇 연결코드 발급</strong>을 클릭해 코드를 받습니다.</p>
+  <p style={{lineHeight:1.7,fontSize:13}}>3. 그룹 관리자 계정으로 그룹 채팅에 <code>/connect 연결코드</code>를 입력하면 그룹 전체 운영 알림이 연결됩니다. 연결코드는 10분 동안 1회만 사용 가능합니다.</p>
+  <p style={{fontSize:12,color:"#66768d"}}>개인 채팅 연결도 그대로 사용할 수 있습니다. 그룹 연결 뒤 아래의 수신 담당자 관리에서 테스트 발송·연결 해제를 할 수 있습니다.</p>
+ </section>
  <TelegramPairing admin/>
  <section style={{background:"white",padding:20,borderRadius:12,marginTop:18,maxWidth:900}}>
  <h2>수신 담당자 관리</h2>
