@@ -25,8 +25,8 @@ const processOrder=async(o:(typeof r.rows)[number])=>{try{
  const c=await database().connect();
  try{await c.query("BEGIN");
  const claim=(await c.query("SELECT * FROM km_cfd_orders WHERE id=$1 FOR UPDATE",[o.id])).rows[0];
- if(!claim||claim.status!=="ACTIVE"){await c.query("ROLLBACK");skipped++;continue}
- if(Number(claim.entry_price)!==Number(o.entry_price)||claim.direction!==o.direction||Number(claim.amount_krw)!==Number(o.amount_krw)){await c.query("ROLLBACK");skipped++;continue}
+ if(!claim||claim.status!=="ACTIVE"){await c.query("ROLLBACK");skipped++;return}
+ if(Number(claim.entry_price)!==Number(o.entry_price)||claim.direction!==o.direction||Number(claim.amount_krw)!==Number(o.amount_krw)){await c.query("ROLLBACK");skipped++;return}
  const decision=await getActiveSettlementDecision(c,claim,valid);
 if(decision.applied!=="AUTO"){
  await c.query("INSERT INTO km_cfd_override_audit(id,order_id,admin_id,previous_value,new_value,reason) SELECT $1,$2,v.admin_id,$3,$4,$5 FROM km_cfd_active_overrides v WHERE v.order_id=$2",[randomUUID(),claim.id,valid.result,decision.applied,"SETTLEMENT_APPLIED | MARKET="+(valid).result+" | REASON="+("overrideReason" in decision ? decision.overrideReason : "VERIFIED_INCIDENT")]);
