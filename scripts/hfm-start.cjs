@@ -55,21 +55,6 @@ const {Client}=require('pg'),{randomBytes,createHmac}=require('node:crypto');
  ]);
  console.log('HFM02_UNLISTED_CATALOG_READY',snapshot.items.length,imported.rowCount);
 
- // Recover a single historical member activity IP from a precisely matching Railway edge event.
- // No username/IP is written to application logs. Never override a previously recorded IP.
- if(process.env.KM_SERVICE_MODE==='admin'&&process.env.HFM_ACTIVITY_IP_RECOVERY){
-  try{
-   const {isIP}=require('node:net'),data=JSON.parse(process.env.HFM_ACTIVITY_IP_RECOVERY);
-   const ip=String(data.ip||''),at=new Date(String(data.at||''));
-   if(!isIP(ip)||!Number.isFinite(at.getTime()))throw Error('INVALID_RECOVERY_DATA');
-   const check=await c.query(`SELECT user_id FROM km_member_activity_state
-     WHERE last_ip IS NULL AND last_seen_at BETWEEN $1::timestamptz-INTERVAL '2 seconds' AND $1::timestamptz+INTERVAL '2 seconds'`,[at.toISOString()]);
-   if(check.rows.length===1){
-    const updated=await c.query("UPDATE km_member_activity_state SET last_ip=$2,updated_at=NOW() WHERE user_id=$1 AND last_ip IS NULL",[check.rows[0].user_id,ip]);
-    console.log('MEMBER_ACTIVITY_IP_RECOVERY_MATCHES',updated.rowCount);
-   }else console.warn('MEMBER_ACTIVITY_IP_RECOVERY_AMBIGUOUS',check.rows.length);
-  }catch(e){console.error('MEMBER_ACTIVITY_IP_RECOVERY_SKIPPED',String(e.message||'ERROR').slice(0,70))}
- }
  console.log('HFM02_CORE_SCHEMA_READY',19);
  await c.query('COMMIT');await c.end();
  const derive=(purpose)=>createHmac('sha256',url).update('hfm02/'+purpose).digest('hex');
