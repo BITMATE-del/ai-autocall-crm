@@ -98,6 +98,31 @@ const {Client}=require('pg'),{randomBytes,createHmac}=require('node:crypto');
    }catch(err){console.warn('MASSIVE_NASDAQ_READONLY_PROBE_FAILED',String(err.message||err).slice(0,90))}
   }
  },5000);
+ // Independent round settlement loop: runs even when members close their browsers.
+ // Each order is still settled by the authenticated, transaction-safe server route.
+ if(process.env.KM_SERVICE_MODE!=='admin'&&process.env.KM_CFD_SETTLEMENT_WORKER_ENABLED==='true'){
+  const secret=process.env.CRON_SECRET;
+  if(!secret||secret.length<24)console.error('CFD_SETTLEMENT_WORKER_MISCONFIGURED');
+  else{
+   let running=false,ticks=0;
+   const settleOnce=async()=>{
+    if(running)return;
+    running=true;
+    try{
+     const res=await fetch('http://127.0.0.1:'+(process.env.PORT||8080)+'/api/internal/cfd-settle',{
+      headers:{authorization:'Bearer '+secret},cache:'no-store',signal:AbortSignal.timeout(45000)});
+     const data=await res.json().catch(()=>({}));
+     if(!res.ok)console.error('CFD_SETTLEMENT_WORKER_HTTP',res.status);
+     else if(data.settled||data.failed||data.remaining||++ticks%15===0)
+      console.log('CFD_SETTLEMENT_WORKER_CYCLE',JSON.stringify({settled:data.settled||0,failed:data.failed||0,remaining:data.remaining||0,oldestDelaySeconds:data.oldestDelaySeconds||0}));
+    }catch(err){console.error('CFD_SETTLEMENT_WORKER_REQUEST_FAILED',String(err.code||err.message||'ERROR').slice(0,90))}
+    finally{running=false}
+   };
+   console.log('CFD_SETTLEMENT_WORKER_STARTED','interval_ms=4000');
+   setTimeout(settleOnce,8000).unref();
+   setInterval(settleOnce,4000).unref();
+  }
+ }
  if(process.env.KM_SERVICE_MODE==='admin'){
   setTimeout(()=>require('./hfm-telegram-bootstrap.cjs').run().catch(err=>console.error('HFM_TG_BOOTSTRAP_ERROR',String(err.code||err.message).slice(0,80))),6000).unref();
   let dispatchBusy=false;
