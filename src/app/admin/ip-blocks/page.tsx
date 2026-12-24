@@ -11,6 +11,7 @@ export default function IpBlocksPage(){
   setBlocks(json.blocks||[]);setHistory(json.history||[]);setError("");
  }catch(e){setError(e instanceof Error?e.message:"조회 실패")}},[]);
  useEffect(()=>{void load()},[load]);
+ useEffect(()=>{const value=new URLSearchParams(window.location.search).get("ip");if(value)setIp(value)},[]);
  async function block(){
   if(loading||!ip.trim()||reason.trim().length<5){setError("IP와 차단 사유를 5자 이상 입력해주세요.");return}
   if(!window.confirm(ip+" IP의 사이트 접속을 차단하시겠습니까? 이 IP를 사용하는 다른 회원도 영향을 받을 수 있습니다."))return;
