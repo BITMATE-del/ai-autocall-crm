@@ -35,7 +35,7 @@ export async function recordMemberActivity(userId:string,page:string,ip:string|n
  const rows=await database().query(`INSERT INTO km_member_activity_state(user_id,last_seen_at,last_page,last_ip)
  VALUES($1,NOW(),$2,$3)
  ON CONFLICT(user_id) DO UPDATE SET last_seen_at=NOW(),last_page=$2,last_ip=COALESCE(EXCLUDED.last_ip,km_member_activity_state.last_ip),updated_at=NOW()
- WHERE km_member_activity_state.last_seen_at IS NULL OR km_member_activity_state.last_seen_at<NOW()-INTERVAL '2 minutes' OR km_member_activity_state.last_page IS DISTINCT FROM $2
+ WHERE km_member_activity_state.last_seen_at IS NULL OR km_member_activity_state.last_seen_at<NOW()-INTERVAL '2 minutes' OR km_member_activity_state.last_page IS DISTINCT FROM $2 OR ($3 IS NOT NULL AND km_member_activity_state.last_ip IS DISTINCT FROM $3)
  RETURNING user_id`,[userId,page,ip]);
  if(rows.rowCount)await database().query(`INSERT INTO km_member_activity_events(user_id,event,context)
  SELECT $1,'PAGE_VIEW',$2 WHERE NOT EXISTS(
