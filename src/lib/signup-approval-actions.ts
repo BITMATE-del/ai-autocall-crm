@@ -3,6 +3,7 @@ import {randomUUID} from "node:crypto";
 import {database,currentUser,unseal} from "@/lib/auth";
 import {actorFor,type Actor} from "@/lib/org-access";
 import {ensureSignupApprovalSchema} from "@/lib/signup-approval";
+import {ensureMemberActivity} from "@/lib/member-activity";
 const fail=(error:string,status=400)=>NextResponse.json({error},{status});
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 async function operator(kind:"hq"|"partner"){
@@ -26,10 +27,12 @@ export async function listSignupApprovals(req:Request,kind:"hq"|"partner"){
   const detailId=new URL(req.url).searchParams.get("userId");
   if(detailId!==null){
    if(!uuid.test(detailId))return fail("INVALID_MEMBER_ID",400);
+   await ensureMemberActivity();
    const actor=authorized.actor;
    const scope=scopeCondition(actor,"ma",2);
    const details=await database().query(`SELECT a.user_id,a.status,a.created_at,u.username,p.legal_name,p.birth_date,
     p.phone_ciphertext,p.referral,p.bank,p.account_ciphertext,p.securities_account_ciphertext,p.securities_broker,p.account_holder,p.bank_verified,
+    a.signup_ip,activity.last_ip AS recent_ip,activity.last_seen_at,
     ma.organization_id,org.name AS organization_name,agent.username AS agent_username,
     suborg.name AS sub_hq_name
     FROM km_signup_approvals a
@@ -39,6 +42,7 @@ export async function listSignupApprovals(req:Request,kind:"hq"|"partner"){
     LEFT JOIN km_organizations org ON org.id=ma.organization_id
     LEFT JOIN km_users agent ON agent.id=ma.agent_id
     LEFT JOIN km_organizations suborg ON suborg.id=ma.sub_hq_id
+    LEFT JOIN km_member_activity_state activity ON activity.user_id=a.user_id
     WHERE a.user_id=$1 AND ${scope.sql} LIMIT 1`,[detailId,...scope.args]);
    const row=details.rows[0];
    if(!row)return fail("NOT_FOUND",404);
@@ -51,7 +55,8 @@ export async function listSignupApprovals(req:Request,kind:"hq"|"partner"){
     user_id:row.user_id,username:row.username,status:row.status,created_at:row.created_at,
     legal_name:row.legal_name,birth_date:row.birth_date,phone,referral:row.referral,
     bank:row.bank,account,securitiesAccount,securitiesBroker:row.securities_broker||null,account_holder:row.account_holder,bank_verified:row.bank_verified,
-    organization_name:row.organization_name,agent_username:row.agent_username,sub_hq_name:row.sub_hq_name
+    organization_name:row.organization_name,agent_username:row.agent_username,sub_hq_name:row.sub_hq_name,
+    signup_ip:row.signup_ip||null,recent_ip:row.recent_ip||null,last_seen_at:row.last_seen_at||null
    }},{headers:{"Cache-Control":"no-store, private","Pragma":"no-cache"}});
   }
   const filter=new URL(req.url).searchParams.get("status")||"PENDING";
