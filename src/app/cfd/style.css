@@ -169,3 +169,24 @@
 .ct .cfdRoundResultBadge.pending{background:#f0f2f5;color:#86909f}
 .ct .cfdRoundResultEmpty{padding:25px 15px;color:#8290a0;text-align:center;font-size:12px}
 @media(max-width:800px){.ct .cfdTradeSidebar{width:100%}.ct .cfdRoundResultsScroll{max-height:290px}}
+
+
+/* Keep the actual price chart as tall as the adjacent order form and result history. */
+@media(min-width:801px){
+ .ct .columns{align-items:stretch}
+ .ct .columns>.chart{display:flex;flex-direction:column;min-height:0}
+ .ct .columns>.chart>.chartBody{display:flex;flex:1 1 auto;flex-direction:column;min-height:0}
+ .ct .columns>.chart .cfdHistoricalChart{display:flex;flex:1 1 auto;flex-direction:column;min-height:0}
+ .ct .columns>.chart .cfdCandleCanvas{height:100%!important;min-height:440px;flex:1 1 auto;align-self:stretch}
+ .ct .columns>.chart .tvWidget{height:auto!important;min-height:510px;flex:1 1 auto}
+ .ct .columns>.chart .tvWidget iframe{height:100%!important}
+}
+@media(max-width:800px){
+ .ct .columns>.chart{display:block;height:auto}
+ .ct .columns>.chart .cfdCandleCanvas{height:400px!important;min-height:400px}
+ .ct .columns>.chart .tvWidget{height:420px!important;min-height:420px}
+}
+@media(max-width:440px){
+ .ct .columns>.chart .cfdCandleCanvas{height:340px!important;min-height:340px}
+ .ct .columns>.chart .tvWidget{height:380px!important;min-height:380px}
+}
