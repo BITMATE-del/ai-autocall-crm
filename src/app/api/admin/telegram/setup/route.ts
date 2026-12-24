@@ -6,7 +6,7 @@ export const dynamic="force-dynamic";
 const expectedWebhookUrl=()=> "https://admin.hfm-cfd.co.kr/api/telegram/webhook";
 
 type TelegramResult={ok:boolean;result?:Record<string,unknown>;description?:string;error_code?:number};
-async function telegramCall(method:"setWebhook"|"getWebhookInfo",token:string,payload?:Record<string,unknown>):Promise<TelegramResult>{
+async function telegramCall(method:"setWebhook"|"getWebhookInfo"|"getMe",token:string,payload?:Record<string,unknown>):Promise<TelegramResult>{
  // Railway outbound connectivity can be inconsistent when the runtime resolves Telegram's IPv6 addresses.
  // Prefer an explicit IPv4 TLS connection, while preserving TLS hostname verification.
  return await new Promise<TelegramResult>((resolve,reject)=>{
@@ -48,6 +48,8 @@ export async function POST(req:NextRequest){
  if(!/^[A-Za-z0-9_-]{16,256}$/.test(secret))return NextResponse.json({error:"INVALID_WEBHOOK_SECRET_FORMAT",message:"웹훅 인증키는 16~256자의 영문·숫자·밑줄·하이픈으로 설정해 주세요."},{status:503});
  if(!/^\d+:[a-zA-Z0-9_-]{20,}$/.test(token))return NextResponse.json({error:"INVALID_BOT_TOKEN_FORMAT",message:"BotFather에서 발급받은 봇 토큰 형식을 확인해 주세요."},{status:503});
  try{
+  const me=await telegramCall("getMe",token);
+  if(!me.ok||String(me.result?.username||"").toLowerCase()!=="tolsol2302491_bot")return NextResponse.json({error:"BOT_USERNAME_MISMATCH",message:"등록한 봇 토큰이 @tolsol2302491_bot의 토큰이 아닙니다."},{status:409});
   const target=expectedWebhookUrl();
   const result=await telegramCall("setWebhook",token,{url:target,secret_token:secret,drop_pending_updates:false});
   if(!result.ok)return NextResponse.json({error:"TELEGRAM_SETUP_FAILED",message:"Telegram 웹훅 등록 거절: "+String(result.description||"응답 확인 필요").slice(0,180),telegramCode:result.error_code||null},{status:502});
