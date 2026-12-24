@@ -156,10 +156,10 @@
 
 
 /* Verified recent CFD round outcomes, matching the compact reference list. */
-.ct .cfdRoundResults{margin-top:14px;max-width:440px;margin-left:auto}
+.ct .cfdTradeSidebar{display:flex;flex-direction:column;gap:14px;min-width:0;align-self:start}.ct .cfdTradeSidebar>.panel{width:100%;min-width:0}.ct .cfdRoundResults{margin:0;max-width:none;width:100%}
 .ct .cfdRoundResults>.heading{padding:13px 15px;gap:10px}
 .ct .cfdRoundResults>.heading b{display:flex;align-items:center;gap:7px;font-size:13px}
-.ct .cfdRoundResultsScroll{max-height:410px;overflow-y:auto;overscroll-behavior:contain}
+.ct .cfdRoundResultsScroll{max-height:325px;overflow-y:auto;overscroll-behavior:contain}
 .ct .cfdRoundResultRow{display:flex;align-items:center;gap:8px;min-height:37px;padding:7px 13px;border-bottom:1px solid #f0f2f6;font-size:12px}
 .ct .cfdRoundResultNumber{flex:1;color:#617084;white-space:nowrap}
 .ct .cfdRoundResultNumber small{padding-left:6px;color:#9ca5b3;font-size:10px}
@@ -167,6 +167,5 @@
 .ct .cfdRoundResultBadge.long{background:#ffe9e9;color:#c85151}
 .ct .cfdRoundResultBadge.short{background:#e6efff;color:#3668af}
 .ct .cfdRoundResultBadge.pending{background:#f0f2f5;color:#86909f}
-.ct .cfdRoundCorrected{border:1px solid #d8b781;color:#967242;background:#fff9ef;border-radius:4px;padding:2px 4px;font-size:10px;white-space:nowrap}
 .ct .cfdRoundResultEmpty{padding:25px 15px;color:#8290a0;text-align:center;font-size:12px}
-@media(max-width:800px){.ct .cfdRoundResults{max-width:none;margin-left:0}}
+@media(max-width:800px){.ct .cfdTradeSidebar{width:100%}.ct .cfdRoundResultsScroll{max-height:290px}}
