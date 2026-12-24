@@ -23,6 +23,16 @@ async function run(){
  if(!/^\d+:[A-Za-z0-9_-]{20,}$/.test(token)||!/^[A-Za-z0-9_-]{16,256}$/.test(secret)){
   console.log('HFM_TG_BOOTSTRAP_SKIPPED','BOT_TOKEN_OR_SECRET_NOT_CONFIGURED');return;
  }
+ // Never rebind a different Telegram bot to the JAY SOL group workflow.
+ try{
+  const self=await telegramCall(token,'getMe');
+  const username=String(self.result?.username||'').toLowerCase();
+  if(!self.ok||username!=='tolsol2302491_bot'){
+   console.error('HFM_TG_BOOTSTRAP_SKIPPED','BOT_USERNAME_MISMATCH',username||'unknown');
+   return;
+  }
+  console.log('HFM_TG_BOT_IDENTITY_VERIFIED',username);
+ }catch(e){console.warn('HFM_TG_BOT_IDENTITY_UNVERIFIED',String(e.code||'REQUEST_FAILED').slice(0,60));return}
  for(let attempt=1;attempt<=3;attempt++){
   try{
    const info=await telegramCall(token,'getWebhookInfo');
