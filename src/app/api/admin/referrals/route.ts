@@ -14,8 +14,8 @@ export async function POST(req:Request){
  if(!isHq&&(body.organizationId||body.agentId))return fail("SELF_ISSUE_ONLY",403);
  if(isHq&&!hqOwnCode&&(!/^[0-9a-f-]{36}$/i.test(targetOrg)||!/^[0-9a-f-]{36}$/i.test(targetAgent)))return fail("INVALID_TARGET",400);
  let code=String(body.code||"").trim().toUpperCase();
- if(isHq){if(code&&!/^[가-힣A-Z0-9_-]{4,24}$/u.test(code))return fail("INVALID_REFERRAL_CODE",400)}
- else if(!/^[A-Z0-9_-]{4,24}$/.test(code))return fail("INVALID_REFERRAL_CODE",400);
+ if(isHq){if(code&&!/^[가-힣A-Z0-9_-]{2,24}$/u.test(code))return fail("INVALID_REFERRAL_CODE",400)}
+ else if(!/^[가-힣A-Z0-9_-]{2,24}$/u.test(code))return fail("INVALID_REFERRAL_CODE",400);
  const c=await database().connect();
  try{
   await c.query("BEGIN");
