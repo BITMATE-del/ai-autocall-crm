@@ -17,7 +17,8 @@ if(!/^\d{8}$/.test(birth))return fail("생년월일을 8자리로 입력하세�
 const year=Number(birth.slice(0,4)),month=Number(birth.slice(4,6)),day=Number(birth.slice(6));const parsed=new Date(Date.UTC(year,month-1,day));
 if(year<1900||parsed.getUTCFullYear()!==year||parsed.getUTCMonth()!==month-1||parsed.getUTCDate()!==day||parsed.getTime()>Date.now())return fail("유효한 생년월일을 입력하세요.");
 if(!/^01\d{8,9}$/.test(phone))return fail("전화번호를 확인해주세요.");
-if(referral.length>40)return fail("추천인 입력을 확인해주세요.");
+if(!referral)return fail("회원가입에는 추천코드가 반드시 필요합니다.");
+if(referral.length<2||referral.length>40)return fail("추천코드는 2~40자로 입력해주세요.");
 if(!banks.has(bank))return fail("은행을 선택해 주세요.");
 if(!/^\d{6,20}$/.test(account))return fail("계좌번호는 숫자 6~20자리로 입력하세요.");
 if(b.consent!==true)return fail("개인정보 수집 및 이용에 동의해주세요.");
