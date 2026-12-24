@@ -7,7 +7,7 @@ export default function AuthPage(){
 const [mode,setMode]=useState<"register"|"login">("register");
 const [form,setForm]=useState({username:"",password:"",confirm:"",name:"",birth:"",phone:"",referrer:"",bank:"",account:""});
 const [consent,setConsent]=useState(false),[error,setError]=useState(""),[success,setSuccess]=useState(""),[busy,setBusy]=useState(false);
-const change=(name:keyof typeof form,value:string)=>setForm(prev=>({...prev,[name]:value}));useEffect(()=>{const params=new URLSearchParams(window.location.search);if(params.get("mode")==="login")setMode("login");const ref=params.get("ref");if(ref&&/^[a-zA-Z0-9_-]{3,40}$/.test(ref))change("referrer",ref)},[]);
+const change=(name:keyof typeof form,value:string)=>setForm(prev=>({...prev,[name]:value}));useEffect(()=>{const params=new URLSearchParams(window.location.search);if(params.get("mode")==="login")setMode("login");const ref=params.get("ref");if(ref&&/^[가-힣a-zA-Z0-9_-]{3,40}$/u.test(ref))change("referrer",ref)},[]);
 async function submit(e:React.FormEvent){e.preventDefault();setError("");setSuccess("");
 const username=form.username.trim();
 if(!/^[a-zA-Z0-9_]{4,20}$/.test(username)){setError("아이디는 영문·숫자·밑줄(_)만 사용해 4~20자로 입력해 주세요.");return}
