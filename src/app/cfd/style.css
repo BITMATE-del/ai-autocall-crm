@@ -177,7 +177,7 @@
  .ct .columns>.chart{display:flex;flex-direction:column;min-height:0}
  .ct .columns>.chart>.chartBody{display:flex;flex:1 1 auto;flex-direction:column;min-height:0}
  .ct .columns>.chart .cfdHistoricalChart{display:flex;flex:1 1 auto;flex-direction:column;min-height:0}
- .ct .columns>.chart .cfdCandleCanvas{height:100%!important;min-height:440px;flex:1 1 auto;align-self:stretch}
+ .ct .columns>.chart .cfdCandleCanvas{height:auto!important;min-height:440px;flex:1 1 auto;align-self:stretch}
  .ct .columns>.chart .tvWidget{height:auto!important;min-height:510px;flex:1 1 auto}
  .ct .columns>.chart .tvWidget iframe{height:100%!important}
 }
