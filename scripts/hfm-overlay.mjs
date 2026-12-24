@@ -4,7 +4,7 @@ const logo="hfm-korea-original-logo.png";
 assert(existsSync('public/assets/brand/'+logo));
 for(const path of readdirSync('src',{recursive:true}).filter(p=>/\.(tsx?|jsx?|css)$/.test(p))){
  const file='src/'+path,original=readFileSync(file,'utf8');
- let s=original.replaceAll('partner.meta5ft.com','hfm-02-admin-production.up.railway.app').replaceAll('admin.meta5ft.com','hfm-02-admin-production.up.railway.app').replaceAll('meta5ft.com','hfm-02-web-production.up.railway.app').replaceAll('meta5ft-logo.svg',logo);
+ let s=original.replaceAll('partner.meta5ft.com','admin.hfm-cfd.co.kr').replaceAll('admin.meta5ft.com','admin.hfm-cfd.co.kr').replaceAll('meta5ft.com','hfm-cfd.co.kr').replaceAll('meta5ft-logo.svg',logo);
  if(path==='proxy.ts'){
  s=s.replace(/const partnerHost=.*?;/,'const partnerHost=false;').replace('const path=req.nextUrl.pathname,',`
  if(req.nextUrl.pathname==='/hfm-ready')return new NextResponse('ready',{status:200});
