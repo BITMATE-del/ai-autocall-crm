@@ -75,7 +75,7 @@ const {Client}=require('pg'),{randomBytes,createHmac}=require('node:crypto');
  setTimeout(async()=>{
   const base='http://127.0.0.1:'+process.env.PORT;
   const admin=process.env.KM_SERVICE_MODE==='admin';
-  const paths=admin?['/admin','/partner/login']:['/','/auth','/assets/brand/hfm-korea-original-logo.png','/api/stocks/quote?symbol=005930','/api/crypto/markets','/api/commodities/health','/api/futures/nasdaq/candles?interval=1m','/api/futures/nasdaq/quote'];
+  const paths=(admin?['/admin','/partner/login']:['/','/auth','/assets/brand/hfm-korea-original-logo.png','/api/stocks/quote?symbol=005930','/api/crypto/markets','/api/commodities/health','/api/futures/nasdaq/candles?interval=1m','/api/futures/nasdaq/quote'] ).filter(path=>process.env.KM_NASDAQ_CFD_TRADING_ENABLED==="true"||!path.startsWith("/api/futures/nasdaq/"));
   await Promise.all(paths.map(async path=>{
    try {
     const r=await fetch(base+path,{redirect:'manual',headers:{},signal:AbortSignal.timeout(20000)});
