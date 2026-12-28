@@ -1,7 +1,7 @@
 const {Client}=require('pg'),{randomBytes,createHmac}=require('node:crypto');
 (async()=>{
  const url=process.env.DATABASE_URL;
- if(!url || new URL(url).hostname!=='postgres.railway.internal' || process.env.RAILWAY_PROJECT_ID!=='ab3ff2cc-ade5-442f-a22e-4e10216e4eff') throw Error('Expected dedicated HFM database');
+ if(!url || new URL(url).hostname!=='postgres.railway.internal' || process.env.RAILWAY_PROJECT_ID!=='8c82f879-6a1d-47cd-aeef-d1df666c0bcf') throw Error('Expected dedicated HFM database');
  const c=new Client({connectionString:url});await c.connect();
  await c.query('BEGIN');
  await c.query('SELECT pg_advisory_xact_lock(920113)');
