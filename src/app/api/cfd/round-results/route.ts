@@ -7,14 +7,14 @@ import {nasdaqCandles} from "@/lib/massive-nasdaq";
 export const dynamic="force-dynamic";
 type Candle={time:number;open:number;close:number};
 type Outcome="UP"|"DOWN"|"VOID";
-const supported=new Set(["BTCUSDT","XAUUSD","NQ"]);
+const supported=new Set([...["BTCUSDT","ETHUSDT","SOLUSDT","XRPUSDT","BNBUSDT","DOGEUSDT"],"XAUUSD"]);
 function asOutcome(open:number,close:number):Outcome|null{
  if(!(Number.isFinite(open)&&Number.isFinite(close)&&open>0&&close>0))return null;
  return close>open?"UP":close<open?"DOWN":"VOID";
 }
 async function marketRounds(symbol:string,duration:RoundDuration):Promise<Map<number,Outcome>>{
  const rounds=new Map<number,Outcome>();
- if(symbol==="BTCUSDT"){
+ if(supported.has(symbol)&&symbol.endsWith("USDT")){
   const url=new URL("https://data-api.binance.vision/api/v3/klines");
   url.searchParams.set("symbol",symbol);url.searchParams.set("interval",duration+"m");url.searchParams.set("limit","65");
   const response=await fetch(url,{cache:"no-store",signal:AbortSignal.timeout(8500)});
