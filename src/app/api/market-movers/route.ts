@@ -57,6 +57,9 @@ export async function GET(){
   const rising=[...asc].reverse().filter(x=>x.rate>0).slice(0,60);
   const falling=asc.filter(x=>x.rate<0).slice(0,60);
   const active=[...all].sort((a,b)=>Math.abs(b.rate)-Math.abs(a.rate)).slice(0,60);
-  return NextResponse.json({asOf,count:all.length,up:all.filter(x=>x.rate>0).length,down:all.filter(x=>x.rate<0).length,flat:all.filter(x=>x.rate===0).length,rising,falling,active,source:"DAILY_MARKET_SNAPSHOT",note:"Daily market close snapshot, not live quotes"},{headers:{"Cache-Control":"public, s-maxage=300, stale-while-revalidate=600"}});
+  const kst=new Date(Date.now()+9*3600000).toISOString().slice(0,10).replace(/-/g,"");
+  const latestSnapshotAgeDays=Math.floor((Date.parse(kst.slice(0,4)+"-"+kst.slice(4,6)+"-"+kst.slice(6,8)+"T00:00:00Z")-Date.parse(asOf.slice(0,4)+"-"+asOf.slice(4,6)+"-"+asOf.slice(6,8)+"T00:00:00Z"))/86400000);
+  const stale=latestSnapshotAgeDays>1;
+  return NextResponse.json({asOf,stale,latestSnapshotAgeDays,count:all.length,up:all.filter(x=>x.rate>0).length,down:all.filter(x=>x.rate<0).length,flat:all.filter(x=>x.rate===0).length,rising,falling,active,source:"DAILY_MARKET_SNAPSHOT",note:stale?"자료 기준일이 지난 종가 순위입니다. 실시간 순위로 사용하지 마세요.":"일별 종가 스냅샷으로 실시간 순위가 아닙니다."},{headers:{"Cache-Control":"public, s-maxage=300, stale-while-revalidate=600"}});
  }catch{return NextResponse.json({error:"MARKET_MOVERS_UNAVAILABLE"},{status:503})}
 }
