@@ -54,7 +54,7 @@ export default function ReferralManagement(){
    {codes.map(c=><div key={c.id} style={{display:"flex",alignItems:"center",gap:12,flexWrap:"wrap",padding:"12px 0",borderBottom:"1px solid #edf1f6"}}>
     <strong>{c.code}</strong><span>{c.organization_id==="00000000-0000-4000-8000-000000000001"?"본사 직속":c.username}</span><span>{c.status==="ACTIVE"?"사용 중":"사용 중지"}</span>
     <button type="button" onClick={()=>copy(c.code)}>코드 복사</button>
-    <button type="button" onClick={()=>copy("https://hfm-cfd.co.kr/auth?ref="+encodeURIComponent(c.code))}>가입 링크 복사</button>
+    <button type="button" onClick={()=>copy("https://toli-web-production.up.railway.app/auth?ref="+encodeURIComponent(c.code))}>가입 링크 복사</button>
    </div>)}
    {codes.length===0&&<p>발급 내역 없음</p>}
   </section>
