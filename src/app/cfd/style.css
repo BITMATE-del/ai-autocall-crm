@@ -190,3 +190,39 @@
  .ct .columns>.chart .cfdCandleCanvas{height:340px!important;min-height:340px}
  .ct .columns>.chart .tvWidget{height:380px!important;min-height:380px}
 }
+
+
+/* HFM STOCK mobile: keep the chart and the duration chooser in separate panels. */
+@media(max-width:800px){
+ .ct .columns{display:flex;flex-direction:column;gap:22px;min-width:0}
+ .ct .columns>.chart{width:100%;min-width:0;overflow:hidden;flex:0 0 auto;border-radius:12px}
+ .ct .columns>.chart>.chartBody{padding-bottom:20px;overflow:hidden}
+ .ct .columns>.chart .cfdHistoricalChart{width:100%;min-width:0;overflow:hidden}
+ .ct .columns>.chart .cfdCandleCanvas{width:100%!important;max-width:100%;overflow:hidden}
+ .ct .columns>.chart .tvWidget{position:relative;max-width:100%;overflow:hidden}
+ .ct .cfdTradeSidebar{position:relative;z-index:1;width:100%;margin-top:0;clear:both}
+ .ct .cfdTradeSidebar>.form{overflow:hidden}
+ .ct .choice.cfdDurations{margin-bottom:16px;gap:10px}
+ .ct .choice.cfdDurations button.time{min-height:50px;box-sizing:border-box}
+}
+@media(max-width:440px){
+ .ct .columns{gap:24px}
+ .ct .columns>.chart .cfdCandleCanvas{height:370px!important;min-height:370px!important}
+ .ct .columns>.chart .tvWidget{height:400px!important;min-height:400px!important}
+ .ct .cfdTradeSidebar>.form .fields{padding:16px 13px 18px}
+}
+.cfdOrderAcceptedBackdrop{position:fixed;inset:0;z-index:12500;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(13,26,46,.65);backdrop-filter:blur(4px)}
+.cfdOrderAcceptedDialog{width:min(100%,410px);max-height:calc(100dvh - 36px);overflow-y:auto;border-radius:20px;background:#fff;padding:30px 24px 24px;box-shadow:0 22px 85px rgba(12,24,45,.28);text-align:center;color:#20334c}
+.cfdOrderAcceptedCheck{width:66px;height:66px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 17px;background:#e9f4ff;color:#176bc2;font-size:37px;font-weight:850}
+.cfdOrderAcceptedDialog h2{font-size:24px;line-height:1.3;margin:0 0 10px;letter-spacing:-.5px;color:#164e9a}
+.cfdOrderAcceptedDialog p{font-size:13px;line-height:1.65;color:#6a7b8c;margin:0 0 20px}
+.cfdOrderAcceptedDetails{background:#f6f9fd;border-radius:12px;padding:14px 17px;display:grid;gap:12px;margin-bottom:20px;text-align:left}
+.cfdOrderAcceptedDetails>div{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.cfdOrderAcceptedDetails span{color:#718099;font-size:13px;white-space:nowrap}
+.cfdOrderAcceptedDetails strong{font-size:14px;font-weight:800;text-align:right;color:#243753}
+.cfdOrderAcceptedDetails strong.up{color:#ca4559}
+.cfdOrderAcceptedDetails strong.down{color:#2869b9}
+.cfdOrderAcceptedActions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.cfdOrderAcceptedActions button{border:1px solid #ccdbed;border-radius:10px;min-height:48px;font-weight:800;background:#f5f8fc;color:#375a88;font-size:14px;cursor:pointer}
+.cfdOrderAcceptedActions button:last-child{border-color:#276fc8;background:#276fc8;color:white}
+@media(max-width:380px){.cfdOrderAcceptedDialog{padding:24px 17px 18px}.cfdOrderAcceptedDialog h2{font-size:21px}}
