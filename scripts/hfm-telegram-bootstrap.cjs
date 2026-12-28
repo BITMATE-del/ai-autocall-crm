@@ -1,6 +1,6 @@
 'use strict';
 const {request}=require('node:https');
-const TARGET='https://ops-v7n4q9x2.hfm-cfd.co.kr/api/telegram/webhook';
+const TARGET='https://toli-admin-production.up.railway.app/api/telegram/webhook';
 const API_HOST='api.telegram.org';
 async function telegramCall(token,method,payload){
  const body=payload?JSON.stringify(payload):'';
@@ -17,17 +17,19 @@ async function telegramCall(token,method,payload){
  });
 }
 async function run(){
- if(process.env.RAILWAY_PROJECT_ID!=='ab3ff2cc-ade5-442f-a22e-4e10216e4eff'||process.env.KM_SERVICE_MODE!=='admin')return;
+ if(process.env.RAILWAY_PROJECT_ID!=='8c82f879-6a1d-47cd-aeef-d1df666c0bcf'||process.env.KM_SERVICE_MODE!=='admin')return;
  const token=String(process.env.HFM_TELEGRAM_BOT_TOKEN||'').trim();
  const secret=String(process.env.HFM_TELEGRAM_WEBHOOK_SECRET||'').trim();
  if(!/^\d+:[A-Za-z0-9_-]{20,}$/.test(token)||!/^[A-Za-z0-9_-]{16,256}$/.test(secret)){
   console.log('HFM_TG_BOOTSTRAP_SKIPPED','BOT_TOKEN_OR_SECRET_NOT_CONFIGURED');return;
  }
- // Never rebind a different Telegram bot to the JAY SOL group workflow.
+ // This clone must use its own explicitly named bot. Never rebind the original project's bot.
+ const expectedUsername=String(process.env.HFM_TELEGRAM_BOT_USERNAME||'').trim().toLowerCase().replace(/^@/,'');
+ if(!expectedUsername){console.log('HFM_TG_BOOTSTRAP_SKIPPED','CLONE_BOT_USERNAME_NOT_SET');return;}
  try{
   const self=await telegramCall(token,'getMe');
   const username=String(self.result?.username||'').toLowerCase();
-  if(!self.ok||username!=='tolsol2302491_bot'){
+  if(!self.ok||username!==expectedUsername){
    console.error('HFM_TG_BOOTSTRAP_SKIPPED','BOT_USERNAME_MISMATCH',username||'unknown');
    return;
   }
