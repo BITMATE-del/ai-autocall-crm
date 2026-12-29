@@ -43,14 +43,17 @@ export async function listSignupApprovals(req:Request,kind:"hq"|"partner"){
    const row=details.rows[0];
    if(!row)return fail("NOT_FOUND",404);
    // Sensitive fields are decrypted only after the server has enforced organization scope.
-   let phone:string,account:string,securitiesAccount:string|null=null;
-   try{phone=unseal(row.phone_ciphertext);account=unseal(row.account_ciphertext);securitiesAccount=row.securities_account_ciphertext?unseal(row.securities_account_ciphertext):null}catch(e){console.error("SIGNUP_APPROVAL_DECRYPT_FAILED",e instanceof Error?e.message:"ERROR");
-    return fail("PROFILE_DECRYPT_UNAVAILABLE",503);
-   }
+   let phone:string="",account:string="",securitiesAccount:string|null=null;
+   const unavailable:string[]=[];
+   try{phone=unseal(row.phone_ciphertext)}catch{phone="복호화 확인 필요";unavailable.push("전화번호")}
+   try{account=unseal(row.account_ciphertext)}catch{account="";unavailable.push("기존 일반계좌")}
+   try{securitiesAccount=row.securities_account_ciphertext?unseal(row.securities_account_ciphertext):null}catch{securitiesAccount=null;unavailable.push("증권계좌번호")}
+   if(unavailable.length)console.warn("SIGNUP_APPROVAL_SENSITIVE_FIELDS_UNAVAILABLE",{count:unavailable.length});
+
    return NextResponse.json({application:{
     user_id:row.user_id,username:row.username,status:row.status,created_at:row.created_at,
     legal_name:row.legal_name,birth_date:row.birth_date,phone,referral:row.referral,
-    bank:row.bank,account,securitiesAccount,securitiesBroker:row.securities_broker||null,account_holder:row.account_holder,bank_verified:row.bank_verified,
+    bank:row.bank,account,securitiesAccount,securitiesBroker:row.securities_broker||null,account_holder:row.account_holder,bank_verified:row.bank_verified,unavailableFields:unavailable,
     organization_name:row.organization_name,agent_username:row.agent_username,sub_hq_name:row.sub_hq_name
    }},{headers:{"Cache-Control":"no-store, private","Pragma":"no-cache"}});
   }

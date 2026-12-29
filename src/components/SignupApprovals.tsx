@@ -1,7 +1,7 @@
 "use client";
 import {useCallback,useEffect,useState} from "react";
 type Application={user_id:string;username:string;legal_name:string|null;status:string;created_at:string;decided_at:string|null;organization_name:string|null;decided_by_username:string|null;decision_note:string|null};
-type ApplicationDetail={user_id:string;username:string;status:string;created_at:string;legal_name:string;birth_date:string;phone:string;referral:string|null;bank:string;account:string;securitiesAccount:string|null;securitiesBroker:string|null;account_holder:string;bank_verified:boolean;organization_name:string|null;agent_username:string|null;sub_hq_name:string|null};
+type ApplicationDetail={user_id:string;username:string;status:string;created_at:string;legal_name:string;birth_date:string;phone:string;referral:string|null;bank:string;account:string;securitiesAccount:string|null;securitiesBroker:string|null;account_holder:string;bank_verified:boolean;unavailableFields?:string[];organization_name:string|null;agent_username:string|null;sub_hq_name:string|null};
 const date=(s:string|null)=>s?new Date(s).toLocaleString("ko-KR",{timeZone:"Asia/Seoul"}):"—";
 const labels:Record<string,string>={PENDING:"승인 대기",APPROVED:"승인 완료",REJECTED:"가입 거절"};
 export default function SignupApprovals({scope}:{scope:"admin"|"partner"}){
@@ -51,7 +51,7 @@ export default function SignupApprovals({scope}:{scope:"admin"|"partner"}){
     <div><h2 style={{fontSize:19,margin:0}}>회원가입 신청서 상세</h2><small style={{color:"#64748b"}}>승인 담당자 전용 · 회원이 작성한 정보 확인</small></div>
     <button type="button" onClick={()=>{setDetail(null);setDetailUserId(null)}} style={{padding:"8px 12px",border:"1px solid #cbd5e1",borderRadius:8,background:"white"}}>닫기</button>
    </div>
-   {detailLoading?<p>신청 정보를 불러오는 중입니다.</p>:detail&&<><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(200px,1fr))",columnGap:20,rowGap:15}}>
+   {detailLoading?<p>신청 정보를 불러오는 중입니다.</p>:detail&&<>{!!detail.unavailableFields?.length&&<div role="alert" style={{padding:12,background:"#fff6ee",color:"#9a4d0b",border:"1px solid #e9c9aa",borderRadius:8}}>암호화된 일부 과거 정보({detail.unavailableFields.join(", ")})를 확인할 수 없습니다. 실명·계좌정보를 확인한 뒤 승인 여부를 결정해 주세요.</div>}<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(200px,1fr))",columnGap:20,rowGap:15}}>
     {([
       ["아이디",detail.username],["이름 (실명)",detail.legal_name],["생년월일",detail.birth_date?String(detail.birth_date).slice(0,10):null],
       ["전화번호",detail.phone],
