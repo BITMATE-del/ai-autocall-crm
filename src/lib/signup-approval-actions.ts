@@ -44,7 +44,7 @@ export async function listSignupApprovals(req:Request,kind:"hq"|"partner"){
    if(!row)return fail("NOT_FOUND",404);
    // Sensitive fields are decrypted only after the server has enforced organization scope.
    let phone:string,account:string,securitiesAccount:string|null=null;
-   try{phone=unseal(row.phone_ciphertext);account=unseal(row.account_ciphertext);securitiesAccount=row.securities_account_ciphertext?unseal(row.securities_account_ciphertext):null}catch{
+   try{phone=unseal(row.phone_ciphertext);account=row.account_ciphertext?unseal(row.account_ciphertext):"";securitiesAccount=row.securities_account_ciphertext?unseal(row.securities_account_ciphertext):null}catch(e){console.error("SIGNUP_APPROVAL_DECRYPT_FAILED",e instanceof Error?e.message:"ERROR");
     return fail("PROFILE_DECRYPT_UNAVAILABLE",503);
    }
    return NextResponse.json({application:{
