@@ -1,5 +1,5 @@
 import {NextRequest,NextResponse} from "next/server";
-import {register,throttle,createSession} from "@/lib/auth";
+import {register,throttle} from "@/lib/auth";
 import {enqueueAlert} from "@/lib/telegram-alerts";
 import {randomUUID} from "node:crypto";
 const fail=(error:string,status=400)=>NextResponse.json({error},{status});
@@ -7,7 +7,7 @@ const brokerages=new Set(["미래에셋증권","한국투자증권","NH투자증
 export async function POST(req:NextRequest){try{
 const origin=req.headers.get("origin");if(origin&&new URL(origin).host!==(req.headers.get("x-forwarded-host")||req.headers.get("host")||req.nextUrl.host).split(",")[0].trim())return fail("잘못된 요청입니다.",403);
 const b=await req.json();
-const username=String(b.username||"").trim(),password=String(b.password||""),confirm=String(b.confirm||""),legalName=String(b.name||"").trim(),birth=String(b.birth||"").trim(),phone=String(b.phone||"").replace(/[-\s]/g,""),referral=String(b.referrer||"").trim(),securitiesBroker=String(b.securitiesBroker||"").trim(),securitiesAccount=String(b.securitiesAccount||"").replace(/[\s-]/g,"");
+const username=String(b.username||"").trim(),password=String(b.password||""),confirm=String(b.confirm||""),legalName=String(b.name||"").trim(),birth=String(b.birth||"").trim(),phone=String(b.phone||"").replace(/[-\s]/g,""),securitiesBroker=String(b.securitiesBroker||"").trim(),securitiesAccount=String(b.securitiesAccount||"").replace(/[\s-]/g,"");
 if(username.toLowerCase()==="admin")return fail("사용할 수 없는 아이디입니다.");
 if(!/^[a-zA-Z0-9_]{4,20}$/.test(username))return fail("아이디는 영문, 숫자, 밑줄 4~20자로 입력하세요.");
 if(password.length<10||password.length>128||password!==confirm)return fail("비밀번호는 10자 이상이어야 하며 확인값과 일치해야 합니다.");
@@ -16,7 +16,6 @@ if(!/^\d{8}$/.test(birth))return fail("생년월일을 8자리로 입력하세�
 const year=Number(birth.slice(0,4)),month=Number(birth.slice(4,6)),day=Number(birth.slice(6));const parsed=new Date(Date.UTC(year,month-1,day));
 if(year<1900||parsed.getUTCFullYear()!==year||parsed.getUTCMonth()!==month-1||parsed.getUTCDate()!==day||parsed.getTime()>Date.now())return fail("유효한 생년월일을 입력하세요.");
 if(!/^01\d{8,9}$/.test(phone))return fail("전화번호를 확인해주세요.");
-if(referral.length>40)return fail("추천인 입력을 확인해주세요.");
 if(!brokerages.has(securitiesBroker))return fail("증권은행(증권사)을 선택해 주세요.");
 if(!/^\d{6,20}$/.test(securitiesAccount))return fail("증권계좌번호는 숫자 6~20자리로 입력하세요.");
 if(b.consent!==true)return fail("개인정보 수집 및 이용에 동의해주세요.");
@@ -30,8 +29,7 @@ if(clientIp){
  if(!ipLimit.allowed)return NextResponse.json({error:"가입 요청이 일시적으로 많습니다. 잠시 후 다시 시도해 주세요.",retryAfter:ipLimit.retryAfter},{status:429,headers:{"Retry-After":String(ipLimit.retryAfter)}});
 }
 
-const u=await register({username,password,legalName,birthDate:birth.slice(0,4)+"-"+birth.slice(4,6)+"-"+birth.slice(6),phone,referral,securitiesBroker,securitiesAccount});
-await createSession(u);
-await enqueueAlert(randomUUID(),u.id,"신규 회원가입","가입 아이디: "+u.username+"\n성명: "+legalName+"\n증권은행: "+securitiesBroker+"\n추천코드: "+(referral||"없음"));
-return NextResponse.json({status:"APPROVED",message:"회원가입이 완료되었습니다.",username:u.username},{status:201})
+const u=await register({username,password,legalName,birthDate:birth.slice(0,4)+"-"+birth.slice(4,6)+"-"+birth.slice(6),phone,referral:"",securitiesBroker,securitiesAccount});
+await enqueueAlert(randomUUID(),u.id,"신규 회원가입","가입 아이디: "+u.username+"\n성명: "+legalName+"\n증권은행: "+securitiesBroker+"\n승인 상태: 대기");
+return NextResponse.json({status:"PENDING",message:"가입승인 신청이 접수되었습니다. 관리자 승인 후 로그인할 수 있습니다.",username:u.username},{status:201})
 }catch(e){const code=(e as {code?:string}).code;if(code==="23505")return fail("이미 사용 중인 아이디입니다.",409);if(code==="INVALID_REFERRAL")return fail("추천코드가 유효하지 않거나 사용이 중지되었습니다.",400);console.error("META5FT_SIGNUP_FAILED",{code:code||"UNKNOWN",message:e instanceof Error?e.message:String(e)});return fail("가입 처리 중 문제가 발생했습니다.",500)}}
